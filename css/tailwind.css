@@ -201,6 +201,7 @@ h2, h3 { color: var(--carbon); font-family: var(--font-body); letter-spacing: -.
 .fp-project-button-primary { background: var(--onyx); color: var(--bone); }
 .fp-project-button-secondary { border-color: var(--onyx); color: var(--onyx); }
 .fp-project-button:hover { opacity: .8; }
+.fp-about-cv { margin-left: 12px; }
 .fp-project-hero-side { grid-column: 8 / span 5; display: grid; align-content: start; gap: 24px; }
 .fp-install-window { position: relative; isolation: isolate; margin: 0; overflow: hidden; border: 1px solid var(--charcoal); background: var(--onyx); color: var(--bone); font: 400 clamp(.8125rem, .79rem + .16vw, .9375rem)/1.7 var(--font-mono); font-variant-ligatures: none; }
 .fp-install-window::after { content: ''; position: absolute; z-index: 2; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--bone) 3%, transparent) 0 1px, transparent 1px 4px); }

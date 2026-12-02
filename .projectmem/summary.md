@@ -1,6 +1,6 @@
 # projectmem - portfolio
 
-_Last updated: 2026-11-23_
+_Last updated: 2026-11-24_
 
 ## Project purpose
 This is a [Next.js](https://nextjs.org/), [Tailwind CSS](https://tailwindcss.com/) blogging starter template. Version 2 is based on Next App directory with [React Server Component](https://nextjs.org/docs/getting-started/react-essentials#server-components) and uses…
@@ -38,10 +38,9 @@ This is a [Next.js](https://nextjs.org/), [Tailwind CSS](https://tailwindcss.com
 - Use the supplied Projects and Soorin reference bodies in the existing portfolio shell. Preserve Catlog, Televim and Basalam content and use the shared grouped contents styles on Soorin. [app/projects/page.tsx]
 - Soorin dossier and its projects-index card carry no figures; metrics live only on the résumé (recruiters), the portfolio targets engineers. Dossier now covers scripting runtime (WASM ruled out by regulator policy), options workspace, customer edition, fund platform, mobile app. [app/projects/soorin/page.tsx]
 - Soorin dossier restructured per editorial audit: arc strip (contribute / take over / start), runtime CaseStudy with matrix, decision records per product, no figures, no mentorship or Scrumban claims, regulator not named, customer edition without deal terms. [app/projects/soorin/page.tsx]
+- Soorin trading section: data grid case study (TableCaseStudy.tsx, CaseStudy stations, figures 02.1–02.5) replaces decision records T-01/T-02. Request timeline (02.4) swaps axes on phones via CSS vars --lane/--from/--to instead of horizontal scroll. Branch worktree-soorin-table-case-study. [app/projects/soorin/TableCaseStudy.tsx]
 
 ## Notes
-- Merge: fix(projects): keep Televim case study inside small viewports
-- Added Basalam and Signal dossier using existing project components, with links to original sources and Salam adoption. [app/projects/basalam/page.tsx]
 - Shared CaseStudy presents one station at a time in keyboard-accessible tabs on both Televim and Basalam. [components/CaseStudy.tsx]
 - Basalam event-to-frame diagram uses the shared FlowBoard with keypress, resize and redraw traces from the dossier. [data/projects/basalam/architecture.ts]
 - New feature: feat(projects): link the Televim and Basalam dossiers in the footer [app/projects/basalam/Dossier.tsx]
@@ -50,6 +49,8 @@ This is a [Next.js](https://nextjs.org/), [Tailwind CSS](https://tailwindcss.com
 - gotcha: in a worktree, symlinked node_modules breaks Turbopack dev (use `next dev --webpack`); cp/rm are interactive-aliased (use `command cp -f`, `command rm -f`); the Bash tool filter rejects any command containing the string ".github".
 - Merge: fix(projects): act on Televim dossier review feedback
 - gotcha: a symlink to main's node_modules caused TS2883 in the Catlog worktree's Next production build. A worktree-local APFS copy passed the same build and RSS postbuild. [eslint.config.mjs:16]
+- New feature: feat(projects): publish the Soorin engineering dossier [app/projects/page.tsx]
+- Merge: feat(projects): publish the Soorin data grid case study
 
 ## Key files
 - `.devcontainer/devcontainer.json`
