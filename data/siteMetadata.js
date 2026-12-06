@@ -1,3 +1,5 @@
+const siteOrigin = 'https://curedbylethe.github.io'
+
 /** @type {import("pliny/config").PlinyConfig } */
 const siteMetadata = {
   title: 'Parsa Jahanbani',
@@ -7,10 +9,13 @@ const siteMetadata = {
     'Product engineer. 3 years in fintech and research infrastructure. React, Next.js, TypeScript, Node.js, Fastify, PostgreSQL, Redis, BullMQ. Rust/Go for CLI and systems work.',
   language: 'en-us',
   theme: 'system', // system, dark or light
-  siteUrl: 'https://curedbylethe.github.io/portfolio', // derived from .github/workflows/pages.yml
+  siteUrl: `${siteOrigin}/portfolio`, // derived from .github/workflows/pages.yml
   siteRepo: 'https://github.com/curedbylethe/portfolio',
   siteLogo: `${process.env.BASE_PATH || ''}/static/images/logo.png`,
-  socialBanner: `${process.env.BASE_PATH || ''}/static/images/twitter-card.png`,
+  socialBanner: new URL(
+    `${process.env.BASE_PATH || ''}/static/images/portfolio-social-preview.png`,
+    siteOrigin
+  ).href,
   mastodon: '',
   email: '',
   github: 'https://github.com/curedbylethe',
