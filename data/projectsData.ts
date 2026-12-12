@@ -81,6 +81,29 @@ const projectsData: Project[] = [
     ],
     tags: ['Salam', 'Terminal', 'Systems'],
   },
+  {
+    title: 'Engentic',
+    purpose: 'Engineering discipline for AI coding agents.',
+    description:
+      'Plans before code, a decision record people and agents can review, and issues, plans and pull requests linked into one trail. A Go CLI for seven coding agents, tested with preregistered experiments.',
+    eyebrow: 'Dossier 04 · Developer tooling · 2026',
+    href: '/projects/engentic',
+    image: {
+      src: '/static/images/engentic.svg',
+      alt: 'Diagram of the Engentic record: issue, research, plan, commits, pull request, review and follow-ups around a decision log',
+      caption: 'Plate 4 · The record, redrawn from Figure 01',
+    },
+    info: [
+      { label: 'Language', value: 'Go' },
+      { label: 'Platform', value: 'macOS, Linux, Windows; seven coding agents' },
+      { label: 'Status', value: 'v0.5.2 · 11 releases' },
+      {
+        label: 'Dossier',
+        value: 'Identity, architecture, a decision-log case study, measurements',
+      },
+    ],
+    tags: ['Go', 'AI agents', 'Developer tooling'],
+  },
 ]
 
 export default projectsData
