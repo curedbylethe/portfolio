@@ -51,3 +51,6 @@ yarn-error.log*
 .projectmem/watch.log
 .projectmem/structure.json
 .projectmem/issues/
+
+# Personal-use fonts: never publish (licence forbids public websites)
+/public/static/fonts/local/

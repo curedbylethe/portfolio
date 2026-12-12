@@ -1,8 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import Projects from '../../app/projects/page'
 import Soorin from '../../app/projects/soorin/page'
+import Engentic from '../../app/projects/engentic/page'
 import projectsData from '@/data/projectsData'
+
+// next/font runs only inside the Next compiler.
+vi.mock('next/font/google', () => ({ IBM_Plex_Mono: () => ({ variable: 'plex' }) }))
 
 it('features Soorin above the existing independent dossiers', () => {
   render(<Projects />)
@@ -37,6 +41,16 @@ it('links all six Soorin sections from the grouped dossier contents', () => {
     '#forward',
   ])
   for (const link of links) {
+    const section = document.getElementById(link.getAttribute('href')?.slice(1) ?? '')
+    expect(section?.tagName).toBe('SECTION')
+  }
+})
+
+it('links every Engentic section from its three sheets', () => {
+  render(<Engentic />)
+  const contents = screen.getByRole('navigation', { name: 'Dossier contents' })
+  expect(within(contents).getAllByRole('list')).toHaveLength(3)
+  for (const link of within(contents).getAllByRole('link')) {
     const section = document.getElementById(link.getAttribute('href')?.slice(1) ?? '')
     expect(section?.tagName).toBe('SECTION')
   }

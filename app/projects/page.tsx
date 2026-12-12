@@ -28,7 +28,7 @@ export default function Projects() {
           </div>
           <div className="hero-stat">
             <span className="micro muted">Independent dossiers</span>
-            <b>03 published</b>
+            <b>04 published</b>
           </div>
         </div>
       </section>
@@ -149,7 +149,7 @@ export default function Projects() {
             </h2>
           </div>
           <span className="micro muted note">
-            03 dossiers
+            04 dossiers
             <br />
             Open implementation
           </span>
