@@ -78,6 +78,7 @@ function Label({ num, text }: { num: string; text: string }) {
 export default function EngenticPage() {
   return (
     <article className={`fp-project-dossier egn ${plex.variable}`}>
+      <link rel="stylesheet" href={`${process.env.BASE_PATH || ''}/static/fonts/machina.css`} />
       <span className="egn-reg egn-reg-tl" aria-hidden="true" />
       <span className="egn-reg egn-reg-tr" aria-hidden="true" />
       <div className="egn-crumbs">
