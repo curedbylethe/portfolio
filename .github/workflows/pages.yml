@@ -34,6 +34,21 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('**/yarn.lock') }}-
       - run: yarn
+      # Font files stay out of git; each gzipped, base64 blob is split across two 48 KB secrets.
+      - name: Inject Engentic display font
+        env:
+          EGN_FONT_LIGHT_1: ${{ secrets.EGN_FONT_LIGHT_1 }}
+          EGN_FONT_LIGHT_2: ${{ secrets.EGN_FONT_LIGHT_2 }}
+          EGN_FONT_REGULAR_1: ${{ secrets.EGN_FONT_REGULAR_1 }}
+          EGN_FONT_REGULAR_2: ${{ secrets.EGN_FONT_REGULAR_2 }}
+          EGN_FONT_BOLD_1: ${{ secrets.EGN_FONT_BOLD_1 }}
+          EGN_FONT_BOLD_2: ${{ secrets.EGN_FONT_BOLD_2 }}
+        run: |
+          mkdir -p public/static/fonts/local
+          decode() { printf '%s%s' "$1" "$2" | base64 -d | gzip -dc > "public/static/fonts/local/$3"; }
+          decode "$EGN_FONT_LIGHT_1" "$EGN_FONT_LIGHT_2" PPNeueMachina-InktrapLight.otf
+          decode "$EGN_FONT_REGULAR_1" "$EGN_FONT_REGULAR_2" PPNeueMachina-InktrapRegular.otf
+          decode "$EGN_FONT_BOLD_1" "$EGN_FONT_BOLD_2" PPNeueMachina-InktrapUltrabold.otf
       - run: yarn build
         env:
           EXPORT: 1

@@ -1,24 +1,7 @@
 /* Engentic dossier: a drafting sheet that could be 1974 or 2078.
-   Neue Machina is licensed for personal use only, so its files stay local (git-ignored);
-   without them the display face falls back to the site's Russo One. */
-@font-face {
-  font-family: 'EGN Machina';
-  src: url('/static/fonts/local/PPNeueMachina-InktrapLight.otf') format('opentype');
-  font-weight: 300;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'EGN Machina';
-  src: url('/static/fonts/local/PPNeueMachina-InktrapRegular.otf') format('opentype');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'EGN Machina';
-  src: url('/static/fonts/local/PPNeueMachina-InktrapUltrabold.otf') format('opentype');
-  font-weight: 800;
-  font-display: swap;
-}
+   Neue Machina is licensed and git-ignored; CI injects it from repository secrets.
+   public/static/fonts/machina.css declares @font-face for it, relative to its base path.
+   Without the files the display face falls back to the site's Russo One. */
 
 .egn {
   --egn-paper: #e3decf;
