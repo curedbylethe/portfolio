@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import siteMetadata from '@/data/siteMetadata'
+import CvDownloadLink from './CvDownloadLink'
 import Link from './Link'
 
 const sections = [
@@ -40,6 +41,7 @@ const Header = () => {
               {link.title}
             </Link>
           ))}
+          <CvDownloadLink className="fp-nav-link" />
         </nav>
       </div>
     </header>

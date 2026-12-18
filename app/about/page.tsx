@@ -1,5 +1,6 @@
 import { Authors, allAuthors } from 'contentlayer/generated'
 import { MDXLayoutRenderer } from 'pliny/mdx-components'
+import CvDownloadLink from '@/components/CvDownloadLink'
 import AuthorLayout from '@/layouts/AuthorLayout'
 import { genPageMetadata } from 'app/seo'
 
@@ -11,7 +12,7 @@ export default function Page() {
   return (
     <>
       <AuthorLayout>
-        <MDXLayoutRenderer code={author.body.code} />
+        <MDXLayoutRenderer code={author.body.code} components={{ CvDownloadLink }} />
       </AuthorLayout>
     </>
   )
