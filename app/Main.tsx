@@ -1,4 +1,3 @@
-import CvDownloadLink from '@/components/CvDownloadLink'
 import Link from '@/components/Link'
 import siteMetadata from '@/data/siteMetadata'
 
@@ -11,7 +10,6 @@ export default function Home() {
         </h1>
         <span className="fp-rule" aria-hidden="true" />
         <p>{siteMetadata.description}</p>
-        <CvDownloadLink className="fp-project-button fp-project-button-secondary" />
       </section>
       <nav className="fp-index" aria-label="Sections">
         <Link href="/projects">
