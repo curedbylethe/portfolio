@@ -1,0 +1,10 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -1,5 +1,5 @@
+ 'use strict';
+ var path = require('path');
+ var fs = require('fs');
+-var glob = require('glob');
++var glob = require('util').callbackify(require('glob').glob);
+ var mkdirp = require('mkdirp');
