@@ -1,3 +1,4 @@
+import CvDownloadLink from '@/components/CvDownloadLink'
 import Link from '@/components/Link'
 import siteMetadata from '@/data/siteMetadata'
 
@@ -24,6 +25,10 @@ export default function Home() {
           <span>About</span>
           <span>03</span>
         </Link>
+        <CvDownloadLink>
+          <span>Download CV</span>
+          <span>04</span>
+        </CvDownloadLink>
       </nav>
     </div>
   )
