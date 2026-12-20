@@ -6,6 +6,12 @@ import Image from './Image'
 import CustomLink from './Link'
 import TableWrapper from './TableWrapper'
 import Spoiler from './Spoiler'
+import {
+  HypomnemaBranchDiagram,
+  HypomnemaResearchLink,
+  HypomnemaValidationTable,
+  HypomnemaWorkflow,
+} from './HypomnemaFigures'
 
 export const components: MDXComponents = {
   Image,
@@ -15,4 +21,8 @@ export const components: MDXComponents = {
   table: TableWrapper,
   BlogNewsletterForm,
   Spoiler,
+  HypomnemaBranchDiagram,
+  HypomnemaResearchLink,
+  HypomnemaValidationTable,
+  HypomnemaWorkflow,
 }

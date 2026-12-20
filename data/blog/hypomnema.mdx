@@ -1,0 +1,156 @@
+---
+title: "Hypomnema: the history Git doesn't keep"
+date: '2026-12-20'
+tags: ['Software engineering', 'Agentic coding', 'Git']
+summary: 'How a fork migration led to Hypomnema, and what building it with Engentic taught me about research, review and the value of an engineering record.'
+authors: ['default']
+layout: HypomnemaLayout
+---
+
+<p><a href="https://github.com/curedbylethe/hypomnema">Hypomnema</a> (from the Greek for a memorandum or written record) started with a rather mundane problem. Another project of mine, <a href="https://github.com/curedbylethe/poros">Poros</a>, began as a fork. By the time I was ready to present it on its own, it had diverged enough from upstream that I wanted to detach it. Recreating it independently raised an awkward question: what would happen to everything accumulated around the repository—the issues, pull requests, reviews and comments?</p>
+
+<p>I had lost that layer once before, when I forgot to pay for a server hosting a project in a Gitea container. I still had the Git repository, so the code and commit history survived; the issues and pull requests did not. At the time the loss annoyed me, though I could not quite articulate why it mattered.</p>
+
+<p>It matters considerably more to me now. Much of my engineering work runs through coding agents, and I have come to treat the records produced along the way as a product in their own right. A pull request can preserve the argument against an architectural choice that looks entirely reasonable to someone reading the code six months later. Issues carry the constraints behind an otherwise peculiar implementation, and a code review might hold the one counterexample that took an hour to discover.</p>
+
+<p>Git preserves the successive states of our code. Unless we take additional care, the conversations that explain those states belong to whichever forge happens to host the repository. I wanted to bring the two closer together.</p>
+
+<h2 id="engentic">The other product of agentic development</h2>
+
+<p>This follows the philosophy behind another project of mine, <a href="https://github.com/curedbylethe/engentic">Engentic</a>. The more capable coding agents become, the easier it is to confuse the production of code with the completion of engineering work. I am interested in the parts of software engineering that make the work intelligible to someone who did not perform it, including a different model starting a fresh session.</p>
+
+<p>None of this is novel. In their 2013 <a href="https://www.microsoft.com/en-us/research/publication/expectations-outcomes-and-challenges-of-modern-code-review/">study of modern code review</a>, Alberto Bacchelli and Christian Bird found benefits extending beyond defect detection, including the circulation of knowledge and the discovery of alternative solutions. More recently, an <a href="https://doi.org/10.4230/LIPIcs.ESEM.2026.54">exploratory study of agent plans</a> examined 85 preserved plan files across 10 open-source repositories to see how they specify implementation and verification. That corpus is small and descriptive: it documents how human-agent plans are written without establishing that writing one makes an agent more reliable.</p>
+
+<p>Engentic is my attempt to make such artifacts a structural consequence of the workflow rather than something I hope the agent remembers to produce. It would be easy to mistake it for a collection of elaborate prompts, which misses the real distinction: asking an agent to follow a process is different from building an environment that actively guides it through one. In Engentic, skills sequence the stages—research, planning, implementation, review—while repository-specific constraints and a decision log supply the local rules each task inherits. Optional pre-tool hooks act as speedbumps against risky or irreversible commands, and deterministic workflow gates check plans and test suites in code rather than taking the model's word for it. Because each stage reads the persistent artifacts left by the last and writes the files the next one expects, issues, research, plans, commits and reviews end up pointing to one another—a rather ordinary knowledge graph, made out of files and links.</p>
+
+<p>I have also run small experiments with Engentic. In one <a href="https://curedbylethe.github.io/portfolio/projects/engentic/#results">continuation experiment</a>, where an agent inherited a half-finished project with a written plan, v0.5.2 finished stages of a three-stage plan in two of three runs, whereas neither an unassisted baseline nor an earlier version of Engentic finished a stage across six runs combined. On a one-shot build, that advantage disappeared, and the structured workflow consumed more tokens. Those runs offer preliminary evidence for a narrow proposition, far short of showing that the workflow helps on every coding task.</p>
+
+<p>Hypomnema let me test that workflow on a small, well-defined tool built to preserve part of the record it produces.</p>
+
+<h2 id="research">Before there was any code</h2>
+
+<p>Like most of my projects, Hypomnema began loosely in a chat (usually with ChatGPT), bouncing features around before committing to them to surface alternatives and peculiar edge cases I had overlooked. I had already settled on Go for its simplicity and standard-library networking and serialization.</p>
+
+<p>Once the outline is clear, I hand it to a coding agent running Engentic's <code>research-feature</code> skill. There the conversation changes: the agent reads specifications and existing implementations, runs small experiments where possible, separates observations from assumptions, and lists what it still does not know. Out comes a document I can read, challenge, and pass to the agent that will write the code.</p>
+
+<p>The first report, <HypomnemaResearchLink file="hypomnema-forge-archive.md"><em>hypomnema-forge-archive</em></HypomnemaResearchLink>, was written on December 19, before any codebase existed. Its question was whether a useful Git-backed archive could be built without disturbing source history or corrupting records during sync. Four findings shaped what followed:</p>
+
+<ul>
+  <li><strong>There was prior art.</strong> <a href="https://github-backup.branchable.com/README/">github-backup</a> already stored GitHub data in Git; <a href="https://github.com/josegonzalez/python-github-backup">python-github-backup</a> separated synchronization checkpoints cleanly; <a href="https://github.com/git-bug/git-bug">git-bug</a> tackled the broader problem of a distributed, writable issue tracker; and <a href="https://github.com/mattduck/gh2md">gh2md</a> handled plain Markdown exports. Storing issues in Git was hardly a new invention.</li>
+  <li><strong>What GitHub exposes is not a complete history.</strong> A collector preserves the discussions it observes; it cannot retroactively recover every edit or a comment deleted before its first run. Because a missing record may mean a permission change or an incomplete traversal rather than deletion, the archive needed an explicit account of coverage and uncertainty.</li>
+  <li><strong>Git itself could do the storage work.</strong> Comparing installed Git plumbing against adopting a library, a local test hashing 300 tiny files individually took a median of about 2.7 seconds, while batching the paths into one Git process took 13.6 milliseconds. That only measured hashing and process overhead on one machine, yet it was enough to try the installed Git executable first.</li>
+  <li><strong>Scope could stay small.</strong> GitHub REST, canonical JSON, Markdown for offline reading, incremental collection, and full reconciliation—no general forge abstraction, patch reconstruction, or attempt to recreate GitHub's UI.</li>
+</ul>
+
+<p>One recommendation I took issue with: the agent wanted each archive in a separate private bare Git repository. The rationale was very good—putting a potentially sensitive discussion archive into a source repository means a broad Git push or mirror could disclose it.</p>
+
+<p>But I wanted the archive to travel <em>with</em> its source repository. Requiring a second backup and remembering which external archive belonged to which repository brought me dangerously close to the problem I was trying to solve in the first place. Privacy mattered, yet the decision about that trade-off was mine to make.</p>
+
+<h2 id="second-research">A second round of research</h2>
+
+<p>I pushed back and asked for a narrower report, <HypomnemaResearchLink file="hypomnema-forge-history.md"><em>hypomnema-forge-history</em></HypomnemaResearchLink>: how to keep the records inside the source repository without letting Hypomnema publish them accidentally or disturb source history.</p>
+
+<p>The outcome was an orphan branch named <code>forge-history</code>. Its first commit has no source parent, and later archive commits descend from that root rather than from <code>main</code>. Hypomnema operates directly on Git objects and refs; it never checks out the archive, stashes files, or borrows the user's index.</p>
+
+<figure>
+  <HypomnemaBranchDiagram />
+  <figcaption>Two independent histories in the same Git object store. A branch is portable, not private.</figcaption>
+</figure>
+
+<p>Hypomnema could require an explicit acknowledgment of the disclosure risk before creating the archive, inspect push settings for common hazards, and guarantee that it never initiates a push itself. What it could not guarantee is that another tool or the user would never publish the branch, and pretending otherwise would be irresponsible. That boundary became <a href="https://github.com/curedbylethe/hypomnema/blob/v0.2.0/docs/decisions.md#d-1-in-repository-orphan-forge-history-branch">the first architectural decision</a>.</p>
+
+<p>The other major discovery was in the API. Page 300 of the issue-comment endpoint for both <code>cli/cli</code> and <code>git/git</code> looked like the final page: 100 records and no next-page link. Yet requesting page 301 returned a pagination-limit error, and a reverse-order probe showed newer comments that had been missed. Tested boundary samples suggested overlapping time windows as a workable way around the cap, though without proving full historical recovery.</p>
+
+<p>That shaped the collector: separate synchronization checkpoints, deduplication by native ID, an overlapping re-read window, and periodic full reconciliation. If a timestamp window could not be stepped through without risking omissions, the collector would stop rather than silently advance the checkpoint.</p>
+
+<p>The same report compared PR list and detail responses across 11 sampled pairs. All common fields matched—hardly a universal equivalence guarantee, yet enough to base the core schema on the cheaper list response instead of issuing a detail request for every pull request.</p>
+
+<p>Alongside keeping the archive in the source repository, I overrode a second research recommendation by generating full Markdown transcripts instead of compact index pages. They cost storage and duplicate search hits, but I wanted to read a complete pull request using ordinary Git. Canonical JSON stays authoritative; Markdown is derived from it and checked for consistency, so one history serves both an agent and a person.</p>
+
+<h2 id="implementation">From research to pull requests</h2>
+
+<p>With the major trade-offs settled, I split the work into six milestones and ran Gemini 4 Neon and Gemini 4 Helium with Engentic's <code>engineer</code> skill for planning, implementation and review. Instead of handing one agent the whole application, I grouped the milestones so each pull request built on the previous contracts.</p>
+
+<HypomnemaWorkflow>
+  <li><span className="stage">M0 / M1</span><div className="stage-description"><b>Archive contract and storage.</b> <a href="https://github.com/curedbylethe/hypomnema/pull/2">PR #2</a><p>Versioned schemas, strict JSON validation, deterministic Markdown, an isolated Git storage engine, offline verification and adversarial storage tests.</p></div></li>
+  <li><span className="stage">M2 / M3</span><div className="stage-description"><b>Collection and synchronization.</b> <a href="https://github.com/curedbylethe/hypomnema/pull/6">PR #6</a><p>GitHub REST collection, pagination recovery, independent checkpoints, reconciliation, and retention of uncertain observations.</p></div></li>
+  <li><span className="stage">M4 / M5</span><div className="stage-description"><b>Usability and production validation.</b> <a href="https://github.com/curedbylethe/hypomnema/pull/13">PR #13</a><p>CLI diagnostics, documented usage, live tests on disposable clones, compatibility checks, and release packaging.</p></div></li>
+</HypomnemaWorkflow>
+
+<p>I had another model review each pull request and another address the findings. In practice, the agent finishing a milestone did not need to be the one that started it; a fresh session could pick up from the issues, research files, plan directories, previous PRs and project memory. Engentic's <a href="https://github.com/curedbylethe/hypomnema/blob/v0.2.0/.agents/workflow.md">repository-specific workflow</a> also enforced Hypomnema's local constraints: no external Go dependencies; no changes to source refs, the worktree or Git configuration; strict input validation; and this verification gate:</p>
+
+<pre><code>{"go test -race -count=1 ./...\ngo vet ./..."}</code></pre>
+
+<p>The plans and reviews are perhaps more interesting than the final code because they document several occasions where a functional, tested implementation was still wrong.</p>
+
+<h3 id="review">What the plans and reviews actually found</h3>
+
+<p>In <a href="https://github.com/curedbylethe/hypomnema/pull/2#issuecomment-7873246174">the review of PR #2</a>, the test suite was already passing, yet the reviewer found two ways maliciously formatted Markdown could bypass neutralization of headings, links or remote images: tab indentation inside blockquotes, and parentheses split across lines in a link destination. Both reproduced in a Markdown renderer, and the <a href="https://github.com/curedbylethe/hypomnema/pull/2#issuecomment-7873640044">response</a> tied the fixes and regression tests to specific commits.</p>
+
+<p>Planning PR #6 on top of M1's storage engine exposed a quieter concurrency problem before review even began. A collector can start a long crawl from one archive tip; if a second collector finishes first, checking the tip only at write time lets the slower writer publish an older snapshot over newer history. The implementation therefore pinned the expected parent before collection and refused to write if that parent had changed.</p>
+
+<p>The <a href="https://github.com/curedbylethe/hypomnema/pull/6#pullrequestreview-6426751164">next review</a> caught a boundary check that could skip the comments it was meant to verify. GitHub's versioned REST contract defines <code>since</code> as exclusive—returning records updated after the supplied timestamp—even though live probes behaved inclusively, so querying at the exact boundary risked dropping equal-timestamp records. The fix queries one second early and filters matching records (<a href="https://github.com/curedbylethe/hypomnema/commit/7eca661617350ee8e37029acc374f82c7525b97b">commit</a>), after which a follow-up review reported no remaining blocking findings.</p>
+
+<p>Then came <a href="https://github.com/curedbylethe/hypomnema/pull/13#issuecomment-7881806707">PR #13</a>. Its reviewer interrupted a write right after Git moved the archive ref, before Hypomnema received the acknowledgment, causing the command to exit with an error that concealed a committed write. The fix surfaced the uncertain outcome, added a short recovery check outside the cancelled context, and separated a committed write from a verified unchanged ref or a genuinely unknown result. The <a href="https://github.com/curedbylethe/hypomnema/pull/13#issuecomment-7882144494">review response</a> lists the changes; the <a href="https://github.com/curedbylethe/hypomnema/pull/13#issuecomment-7882251175">re-review</a> accepted them while noting what it had not independently checked.</p>
+
+<p>These are the defects I want when asking another agent to review a pull request. Involving several agents matters less than the discipline of the exchange: every claim is checked against an identifiable revision, each finding carries a reproduction or concrete reason, and responses can be inspected apart from the review. A passing test suite counted as evidence, never as a final answer.</p>
+
+<p>Distinct model sessions can still share blind spots or produce long reviews with little substance. I still decide whether the evidence holds, whether another round is worth running, and whether to merge—but the workflow gives me something concrete to evaluate beyond an agent claiming it is done.</p>
+
+<h2 id="validation">Trying it on actual repositories</h2>
+
+<p>For the last milestone, the implementation agent ran Hypomnema against three repositories, including Poros. The <a href="https://github.com/curedbylethe/hypomnema/pull/13">PR's live validation report</a> recorded elapsed times and offline verification outcomes alongside these request counts and archive sizes:</p>
+
+<figure>
+  <HypomnemaValidationTable>
+      <caption>Reported live validation, v0.1.0 development</caption>
+      <thead><tr><th scope="col">Repository</th><th scope="col">Archive<br />requests</th><th scope="col">Delta<br />requests</th><th scope="col">Packed<br />bytes</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Poros</th><td>21</td><td>7</td><td>113,917</td></tr>
+        <tr><th scope="row">Hypomnema</th><td>10</td><td>8</td><td>84,619</td></tr>
+        <tr><th scope="row">cli/go-gh</th><td>274</td><td>7</td><td>1,875,371</td></tr>
+      </tbody>
+  </HypomnemaValidationTable>
+  <figcaption>All three archives were reported to pass offline verification. These figures reflect single runs rather than general performance guarantees; the final reviewer independently repeated the offline gate and release builds, though not the live measurements.</figcaption>
+</figure>
+
+<p>Validation also used a disposable remote to check that an archive travels only when asked. Pushing the source branch sent neither the archive ref nor its root commit; pushing the archive branch explicitly let a fresh clone fetch the history and read it offline after the remote was deleted, leaving the original checkout untouched. That was closer to the test I had wanted from the start than any benchmark: can I read the discussions once the service that hosted them is gone?</p>
+
+<p>The <a href="https://github.com/curedbylethe/hypomnema/blob/v0.2.0/docs/github-sync.md#remaining-limitations">documented collector limitations</a> are equally direct about what stays out of scope. Hypomnema does not fetch patch series, reconstruct retrospective edit history, or capture thread-resolution state, and GitHub cannot supply a globally atomic snapshot. Offline verification checks the integrity of what was stored, not the completeness or truth of every conversation inside it.</p>
+
+<h2 id="migration">Moving a repository is not moving an identity</h2>
+
+<p><a href="https://github.com/curedbylethe/hypomnema/releases/tag/v0.1.0">v0.1.0</a> archived the history I cared about, yet the original problem could not quite end there. If I recreated a repository under a new GitHub identity, what would happen when synchronizing the old archive against the new origin? Both could have a PR #1—one ten years old, the other opened five minutes ago. Treating the new origin as a continuation of the old one would corrupt provenance.</p>
+
+<p>A third research report, <HypomnemaResearchLink file="project-continuity-v020.md"><em>project-continuity-v020</em></HypomnemaResearchLink>, tested that collision directly—reproducing a status defect where inspecting a sibling ref still reported the default archive's tips—and argued that continuity across distinct repository IDs belongs in separate sibling branches rather than a rewritten manifest. That is why <a href="https://github.com/curedbylethe/hypomnema/releases/tag/v0.2.0">v0.2.0</a> makes independent archives selectable by name. One branch preserves the previous repository; another collects its replacement or mirror, with distinct repository IDs and coverage metadata even if the slug is reused. A separate offline inventory and recovery procedure requires recording intended refs, origins and exact tips before a move, so a valid but incomplete set of branches cannot pass for a finished migration. That work spans <a href="https://github.com/curedbylethe/hypomnema/pull/18">PR #18</a>, <a href="https://github.com/curedbylethe/hypomnema/pull/19">#19</a> and <a href="https://github.com/curedbylethe/hypomnema/pull/20">#20</a>.</p>
+
+<p>As it happens, GitHub allowed Poros to leave its fork network in place: it is now an independent repository, its repository ID did not change, and its original pull requests remain intact. The destructive migration I had prepared for was not necessary. Even so, Poros carries a <a href="https://github.com/curedbylethe/poros/tree/forge-history">forge-history branch</a> whose <a href="https://github.com/curedbylethe/poros/blob/forge-history/manifest.json">manifest</a> records 5 issues, 13 pull requests, 8 conversation comments and 4 submitted reviews from the December 20 scan, independent of whether GitHub continues to serve them.</p>
+
+<p>For anyone curious about the tool itself, the basic workflow from a local clone is straightforward. The flag on the second command is the disclosure acknowledgment mentioned earlier, and private or larger public repositories may need read-only authentication.</p>
+
+<pre><code>{"brew install curedbylethe/tap/hypomnema\n\ngit forge status\ngit forge archive --acknowledge-disclosure\ngit forge verify\ngit show forge-history:README.md"}</code></pre>
+
+<p>That last command does not require Hypomnema. You can navigate the transcripts, search the JSON and inspect prior observations using Git alone. I think that is one of the more satisfying aspects of the project.</p>
+
+<h2 id="next">The next question</h2>
+
+<p>Once the archive exists, a somewhat larger question presents itself: if the records I care about can already live offline, why should producing them require a hosted forge? For people working locally, there may be room for a small offline issue and proposal system. I have Jujutsu users in mind as much as Git users. Git centers on finalized commits whose hashes change whenever a revision is amended or rebased, making it awkward to anchor discussion to work in progress. Jujutsu's stable change identities, automatic working-copy snapshots and operation log offer a different possibility: attaching engineering records—notes, proposals, review findings—directly to evolving revisions while they are still taking shape, rather than only after the fact. Because Jujutsu tracks far more of the intermediate trail, I suspect it could give future agents a richer set of records to examine than a squashed commit history ever does. Any such local layer would still have to stay separate from the hosted archive, which should remain a record of what was observed rather than a place to invent or overwrite provider history.</p>
+
+<p>I have filed <a href="https://github.com/curedbylethe/hypomnema/issues/22">a set of issues</a> to investigate that direction, covering the safety of shared Git/Jujutsu repositories, <a href="https://github.com/curedbylethe/hypomnema/issues/23">recoverable local storage</a>, <a href="https://github.com/curedbylethe/hypomnema/issues/24">offline issue authoring</a>, and <a href="https://github.com/curedbylethe/hypomnema/issues/26">reviews attached to proposal revisions</a>. None of that is in v0.2.0, and I do not yet want to turn Hypomnema into a distributed forge. There are plenty of interesting problems to solve before getting anywhere near that level of complexity.</p>
+
+<p>Thinking back to that lost Gitea instance, I would not have needed its interface back. I wanted the arguments I had made, the mistakes I had investigated, and the conversations that had shaped the code—and had someone else picked up the project, I would have wanted them to have access to those things too. That record matters even more in agentic development, where the model writing the next feature may know nothing about how the last one came to be. If building Hypomnema is worth anything as an example of Engentic, it is that the research, my disagreements with it, the reviews and the corrections are still there for the next person or agent that picks up the work.</p>
+
+<p>That is also why I chose the name. In his 1983 essay <em>Self Writing</em>, Michel Foucault describes ancient <em>hypomnemata</em>—notebooks of quotations, observations and arguments—as material gathered for subsequent reflection and intellectual work, rather than mere repositories of recollection. An engineering archive earns its keep the same way. It is valuable precisely because it can be used again, not simply because it remembers. The source code is one thing that came out of the project; the reasoning left behind for the next reader is another.</p>
+
+<section className="references" aria-labelledby="references-title">
+  <h2 id="references-title">Further reading and source material</h2>
+  <ul>
+    <li><a href="https://github.com/curedbylethe/hypomnema">Hypomnema</a> · source, releases and user guide; the <a href="https://github.com/curedbylethe/hypomnema/blob/v0.2.0/docs/decisions.md">architectural decision record</a> documents the research decisions and deviations.</li>
+    <li>Research reports published alongside this post · <HypomnemaResearchLink file="hypomnema-forge-archive.md">hypomnema-forge-archive</HypomnemaResearchLink> (v0.1.0 storage and API study), <HypomnemaResearchLink file="hypomnema-forge-history.md">hypomnema-forge-history</HypomnemaResearchLink> (in-repository branch and pagination study), and <HypomnemaResearchLink file="project-continuity-v020.md">project-continuity-v020</HypomnemaResearchLink> (v0.2.0 multi-archive continuity study).</li>
+    <li><a href="https://github.com/curedbylethe/engentic">Engentic</a> · workflow and skills; <a href="https://curedbylethe.github.io/portfolio/projects/engentic/">project dossier and evaluation</a>.</li>
+    <li><a href="https://github.com/curedbylethe/poros/tree/forge-history">Poros's archived conversations</a> · a real example of the format.</li>
+    <li>Bacchelli &amp; Bird, <a href="https://www.microsoft.com/en-us/research/publication/expectations-outcomes-and-challenges-of-modern-code-review/">Expectations, Outcomes, and Challenges of Modern Code Review</a> (ICSE 2013).</li>
+    <li>Abubakar et al., <a href="https://doi.org/10.4230/LIPIcs.ESEM.2026.54">An Exploratory Study of Agent Plans for Agentic AI Coding Tools in Open-Source Software</a> (ESEM 2026).</li>
+    <li>Michel Foucault, “Self Writing” (1983), trans. Robert Hurley, in <em>Ethics: Subjectivity and Truth</em> (New Press, 1997).</li>
+  </ul>
+</section>
