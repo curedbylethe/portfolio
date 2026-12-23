@@ -1,0 +1,64 @@
+---
+title: 'How Engentic talked me out of building a feature'
+date: '2026-12-24'
+tags: ['Software engineering', 'Agentic coding']
+summary: 'I asked a research agent whether Engentic needed progress tracking, readiness checks and context optimization. The evidence supported one small command and some repairs to its contracts, none of which I have built yet.'
+authors: ['default']
+---
+
+I asked a coding agent to investigate three features I wanted to build. It talked me out of two, substantially reduced the scope of the third, and uncovered two problems I hadn't even thought to investigate.
+
+The features were for [Engentic](https://github.com/curedbylethe/Engentic), my [workflow for coding agents](https://curedbylethe.github.io/portfolio/blog/hypomnema). It takes a task through research, planning, implementation and review, leaving files behind for whichever session comes next. Agents would sometimes skip the independent review, overlook remaining work, or stop before opening a pull request. I wanted to track progress through a plan, check readiness before an agent moved on, and stop agents from rereading files.
+
+Instead of asking for an implementation, I gave the list to Engentic's [research skill](https://github.com/curedbylethe/Engentic/blob/main/skills/engentic-research/SKILL.md), asking it to treat my proposals as hypotheses, look for something smaller, and change no code. An <HypomnemaResearchLink file="engentic-status-and-preflight.md">edited copy of its report</HypomnemaResearchLink> has the method, evidence and decision tables.
+
+## Work that was already finished
+
+The agent began by testing my ideas against work whose outcome was known. It compared plans from six of my repositories with their pull requests and found 68 that had been merged. Whatever else was true of them, I had accepted the work.
+
+A progress display would have to read the list of stages in each plan. On a generous reading, 44 of the 68 lists were marked complete; a stricter parser accepted 33. Five still listed every stage as pending. The fault was Engentic's, and therefore mine: it asked for a status without defining the possible values or making any skill responsible for updating them. A progress bar would have presented that neglect as fact.
+
+The readiness checks fared no better. Requiring every stage to be marked complete would have stopped 35 of the 68 plans. Requiring a review of the exact final commit would have stopped 40, and in 15 of those the record showed the review's findings being addressed afterwards. The replay used the commit that was merged, so it probably overstates what an earlier check would block. Even so, a gate that objects to half of the work I accept would soon be ignored, or satisfied by editing a file.
+
+One of my worries did hold up. Ten merged plans had no review report at all. Noticing that requires a lookup rather than a policy engine.
+
+## A saving that disappeared
+
+The first version of the report thought there might be something in the context idea. Judging by file sizes, skipping outdated reviews could save a median of about 2,600 tokens on plans with several reports. It also said that it did not know what agents actually read, and asked to count reads in my past sessions. I agreed, provided the analysis ran locally and reported only aggregates.
+
+That gave us 1,930 agent contexts, each a main session or a subagent, over 88 days. The logs do not show how long a file stays in context, so the script assumed it was resent with every request until the context was compacted or the session ended. On that model, Engentic's files made up roughly 8.3% of input tokens and repeated reads about 0.9%. Outdated reviews came to 0.01%, because, where the script could tell, agents were nearly always reading the latest one. The report withdrew its earlier estimate.
+
+These are rough figures. Tokens were estimated from character counts, and the script could not classify about a third of the calls that named a relevant file. If those were all repeated reads of average size, the total would be nearer 1.6%. The data comes from one person's repositories, and only a controlled comparison could show what a change would save. It was still enough to stop me from optimizing something I had not measured.
+
+## What survived
+
+What is left of progress tracking is `engentic status`. When several agents work in separate Git worktrees, each directory holds a different task at a different point. I want to enter any of them and see at once which task it belongs to, what revision it is on, and how far the code has moved since the latest review that applies. The command would work that out from the checked-out branch. With invented names, it might print:
+
+```text
+Task      example/app#123 (plan)
+Branch    fix/session-timeout, matches this checkout
+HEAD      9c41d7e, clean
+Plan      valid, 3 stage files
+Review    REVIEW-a81bc42.md, 3 commits behind HEAD
+PR        not recorded
+
+Recorded evidence only. Run the checks to verify the code.
+```
+
+It would not say that the tests passed or that the review was independent, because the files cannot establish either.
+
+In 27 existing worktrees, the current branch lookup matched 10 correctly, found no record for 6, and refused 11 because I had renamed the repository. A disposable test repository showed that one unreadable file in an unrelated plan could break the lookup for every task. Neither was on my list. Both now come before the new command, which can be no more reliable than the lookup beneath it.
+
+## What the contracts left out
+
+Using Engentic to research Engentic also exposed a weakness in its own instructions. Of 144 review reports, 134 gave a verdict, yet a simple pattern could extract only six. The agents had mostly done as they were told; I had asked for a verdict without saying how to write one. Where the format named its fields, in a block at the top of each report, agents had filled them in 139 times out of 144. Stage statuses had gone the way of the verdicts.
+
+The proposed fixes are modest. That block would gain one line, a count of blocking findings that a program can read without parsing prose. Stage statuses would get four defined values and a single skill responsible for them, on trial. Progress stays hidden meanwhile, and if fewer than nine of the next ten eligible merged plans are fully marked, I will remove the requirement. I also need to catch stages marked complete too early, which a finished plan cannot reveal.
+
+With the lookup repairs and `engentic status`, that is most of what I propose for Engentic's next minor release. Once the command is tested, the orchestrating skill would call it when resuming a task and before opening a pull request. None of this has been built.
+
+What connects them is a division of labor. Deterministic code should establish what evidence exists and which revision it belongs to. The agent should interpret it in light of the workflow, the repository's conventions and what I asked for. A command can report that a review is three commits old. Deciding whether those commits addressed its findings or made it obsolete takes judgment, and the readiness command I have set aside would have buried that judgment in a rule.
+
+Nor does any of this show that the command will improve an agent's work. An agent that skips the workflow will probably skip it too. That needs its own evaluation.
+
+The methods here are old ones: check a proposal against known outcomes, measure before optimizing, and write down what would change your mind. An agent made them cheap enough that I had little excuse to skip them. It would have made the three features cheap to write as well, which is why I am glad I asked the question first, and in a form that allowed the answer to be no.
