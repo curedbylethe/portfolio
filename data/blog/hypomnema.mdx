@@ -1,6 +1,7 @@
 ---
 title: "Hypomnema: the history Git doesn't keep"
 date: '2026-12-20'
+lastmod: '2026-12-26'
 tags: ['Software engineering', 'Agentic coding', 'Git']
 summary: 'How a fork migration led to Hypomnema, and what building it with Engentic taught me about research, review and the value of an engineering record.'
 authors: ['default']
@@ -24,6 +25,8 @@ layout: HypomnemaLayout
 <p>Engentic is my attempt to make such artifacts a structural consequence of the workflow rather than something I hope the agent remembers to produce. It would be easy to mistake it for a collection of elaborate prompts, which misses the real distinction: asking an agent to follow a process is different from building an environment that actively guides it through one. In Engentic, skills sequence the stages—research, planning, implementation, review—while repository-specific constraints and a decision log supply the local rules each task inherits. Optional pre-tool hooks act as speedbumps against risky or irreversible commands, and deterministic workflow gates check plans and test suites in code rather than taking the model's word for it. Because each stage reads the persistent artifacts left by the last and writes the files the next one expects, issues, research, plans, commits and reviews end up pointing to one another—a rather ordinary knowledge graph, made out of files and links.</p>
 
 <p>I have also run small experiments with Engentic. In one <a href="https://curedbylethe.github.io/portfolio/projects/engentic/#results">continuation experiment</a>, where an agent inherited a half-finished project with a written plan, v0.5.2 finished stages of a three-stage plan in two of three runs, whereas neither an unassisted baseline nor an earlier version of Engentic finished a stage across six runs combined. On a one-shot build, that advantage disappeared, and the structured workflow consumed more tokens. Those runs offer preliminary evidence for a narrow proposition, far short of showing that the workflow helps on every coding task.</p>
+
+<p><strong>Update — 26 December 2026.</strong> The stage counts above come from the automatic scorer, which looked for particular headings. <a href="https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/bean-bough-v0.5.2.md">The evaluation report</a>, written a week before this article, also gives a blind review of the same runs, which found finished work under other wording. It credited v0.5.2 with eight of nine stages, the unassisted baseline with six and the earlier version with three, where the scorer had given five, none and none. On that reading the difference is considerably smaller, v0.5.2 used about one and a half times the baseline's uncached tokens, and three runs per group remain too few to establish a general advantage.</p>
 
 <p>Hypomnema let me test that workflow on a small, well-defined tool built to preserve part of the record it produces.</p>
 

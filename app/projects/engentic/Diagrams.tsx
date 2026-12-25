@@ -277,7 +277,10 @@ export function Arms() {
         </div>
         <div className="egn-rig-out">
           <span className="egn-mono">Scored by</span>
-          <p>Deterministic scripts and a browser checker. Agent code runs sandboxed, offline.</p>
+          <p>
+            Deterministic scripts and a browser checker, with a blind review beside them. Agent code
+            runs sandboxed, offline.
+          </p>
           <span className="egn-mono">Runs</span>
           <p>3 per arm. The decision rule is written down before any money is spent.</p>
         </div>

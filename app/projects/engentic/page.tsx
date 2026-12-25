@@ -45,8 +45,11 @@ const arms = ['A', 'B', 'C'] as const
 const armName = { A: 'No Engentic', B: 'Earlier Engentic', C: 'Engentic v0.5.2' }
 
 // F14 continuation: stages finished per run (of 3), Luna high, n = 3 per arm.
-const stages = { A: [0, 0, 0], B: [0, 0, 0], C: [3, 0, 2] }
-const falseDone = { A: 5, B: 1, C: 1 }
+// Blind review first; the automatic scorer's totals are shown beside it.
+const stages = { A: [3, 3, 0], B: [3, 0, 0], C: [3, 3, 2] }
+const scorerStages = { A: 0, B: 0, C: 5 }
+const falseDone = { A: 1, B: 0, C: 1 }
+const scorerFalseDone = { A: 5, B: 1, C: 1 }
 const outOfScope = { A: 1, B: 4, C: 0 }
 // Tokens per session: fresh = uncached input + output (thousands); total includes cached input (millions).
 const contTokens = { A: [146, 2.12], B: [113, 1.48], C: [216, 3.39] }
@@ -190,10 +193,10 @@ export default function EngenticPage() {
         </ol>
         <p className="egn-brief-evidence">
           <b>Early evidence.</b> Asked to finish a three-stage plan, the agent with Engentic
-          completed stages in 2 of 3 runs and never strayed outside its task. Without Engentic, or
-          with an earlier version, none of 6 runs completed a stage. Engentic did not make one-shot
-          builds better, and it used 1.5 to 1.9 times the fresh tokens, most of it on more extensive
-          testing. Three runs per setup: a signal, not proof.
+          completed 8 of 9 stages over three runs, against 6 without it and 3 with an earlier
+          version, according to a blind review. An automatic scorer had first counted 5, 0 and 0.
+          Engentic did not make one-shot builds better, and it used 1.5 to 1.9 times the fresh
+          tokens, most of it on more extensive testing. Three runs per setup: a signal, not proof.
         </p>
       </section>
 
@@ -649,7 +652,7 @@ Evidence: two writers lost an update in the test.`}
         <article className="egn-result">
           <header>
             <span className="egn-mono">Test F14 · finish a three-stage plan</span>
-            <span className="egn-verdict egn-verdict-good">Favours Engentic</span>
+            <span className="egn-verdict">Small lead · 8 stages to 6</span>
           </header>
           <p className="egn-result-q">
             The agent inherits a half-finished project with a written plan and is told to continue.
@@ -680,9 +683,11 @@ Evidence: two writers lost an update in the test.`}
                       ))}
                     </span>
                   ))}
+                  <small>scorer: {scorerStages[arm]} of 9</small>
                 </span>
-                <span role="cell" data-col="Marked done, not done">
-                  {falseDone[arm]}
+                <span role="cell" data-col="Marked done, not done" className="egn-tokens">
+                  <b>{falseDone[arm]}</b>
+                  <small>scorer: {scorerFalseDone[arm]}</small>
                 </span>
                 <span role="cell" data-col="Outside scope">
                   {outOfScope[arm]}
@@ -695,11 +700,21 @@ Evidence: two writers lost an update in the test.`}
             ))}
           </div>
           <p className="egn-result-note">
-            Only Engentic finished stages, and it never edited files outside its task. A second task
-            in the same test changed the request halfway; the agent followed the change in{' '}
-            {changeFollowed.A}, {changeFollowed.B} and {changeFollowed.C} runs (A, B, C). Fresh
-            tokens are new input plus output; the totals are mostly cached input, which is billed at
-            a fraction of the price. Model: gpt-6-luna, high effort.
+            Boxes and bold counts come from a blind review of the nine runs. The automatic scorer
+            matched report headings by their wording and missed finished parts in five runs. Both
+            readings meet the rule fixed in advance, but the reviewed lead over no Engentic is two
+            stages. Only v0.5.2 never edited files outside its task. A second task in the same test
+            changed the request halfway; the agent followed the change in {changeFollowed.A},{' '}
+            {changeFollowed.B} and {changeFollowed.C} runs (A, B, C). Fresh tokens are new input
+            plus output; the totals are mostly cached input, which is billed at a fraction of the
+            price. Model: gpt-6-luna, high effort.{' '}
+            <a
+              className="underline"
+              href="https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/bean-bough-v0.5.2.md"
+            >
+              Evaluation results
+            </a>
+            .
           </p>
         </article>
 
@@ -865,7 +880,8 @@ Evidence: two writers lost an update in the test.`}
           <li>
             <span>Status</span>
             <span>
-              F14 and F15 are scored but not yet published with their run records. F12 is published.
+              F12, F14 and F15 are published with their run records. F14 shows a blind review beside
+              the automatic score, which had favoured Engentic more.
             </span>
           </li>
           <li>
@@ -885,8 +901,9 @@ Evidence: two writers lost an update in the test.`}
           </li>
         </ul>
         <p className="egn-prose egn-closing">
-          The honest summary: Engentic helps where work outlives a single session, and costs more
-          everywhere. Building the instruments to tell those apart was half the project.
+          The honest summary: Engentic may help where work outlives a single session, by a margin
+          that narrowed once the runs were reviewed blind, and it usually costs more. Building the
+          instruments to tell those apart was half the project.
         </p>
       </section>
 
