@@ -1,0 +1,241 @@
+---
+title: 'AI coding agent handoffs: what should survive a session?'
+date: '2026-12-26'
+tags: ['Software engineering', 'Agentic coding']
+summary: 'When a coding agent session ends, what does the next one need? Research on interrupted programming tasks, a real case, and a test for your own handoffs.'
+authors: ['default']
+draft: false
+---
+
+At 02:22 UTC on 25 December 2026, a branch in one of my repositories received its seventh commit in sixty-nine minutes. The work was to retire a safety hook, a script that checked an agent's commands before they ran, from [Engentic](https://github.com/curedbylethe/Engentic), my workflow for coding agents, without breaking anyone upgrading from a version that still used it. One approach had been tried, refined three times and abandoned. Five independent reviews had each found something that had to be fixed, and the seventh commit answered the last of them. Three and a half minutes later, [the Windows tests failed](https://github.com/curedbylethe/Engentic/actions/runs/51709025898). The next commit came nine hours and twenty-seven minutes after the seventh.
+
+My records do not say what became of the session in that gap. Suppose that at 02:26 the conversation is simply gone. A new agent opens the branch, perhaps a different model in a different tool. It can read the code, the issue, seven commit subjects with no bodies, and a diff of 51 files that is mostly deletions. What does it know, and what is it about to get wrong?
+
+By a coding agent handoff I mean whatever lets a session that saw none of the work carry on with it. For another competent engineer or agent to continue the task correctly, I think five things have to survive:
+
+1. **The objective**, and whatever must not change while pursuing it.
+2. **The decisions**, with the options that were rejected and the reasons.
+3. **The verification**: which checks passed, and on which commit.
+4. **The open problems**, including the ones nobody has explained yet.
+5. **The next step**, as it looked to whoever stopped.
+
+All of it has to be somewhere the newcomer will look, in a form that can be compared with the code, because some of it will be out of date by the time anyone reads it.
+
+I came to this subject through an earlier loss, when [a project of mine kept its commits and lost its issues and pull requests](https://curedbylethe.github.io/portfolio/blog/hypomnema), and with them the arguments that had shaped the code. An interrupted task is a smaller version of the same thing, and a far more ordinary one.
+
+<TOCInline toc={props.toc} toHeading={3} asDisclosure collapse />
+
+## How programmers resume interrupted tasks
+
+In 2009, Chris Parnin and Spencer Rugaber [published a study](https://chrisparnin.me/pdf/parnin-icpc09.pdf) of how programmers return to interrupted work, using recordings of 85 of them in Eclipse and Visual Studio. Among the sessions longer than a minute that contained an edit, 10% had one within the first minute, and in about 30% it took more than half an hour. Some of that delay may be thinking about new work, but what people did in the meantime is telling. In the Visual Studio data, they went straight to editing without visiting other methods in only 7.5% of sessions.
+
+The last edited file, in other words, tells you where the work was, and much less about what it was for. The authors put the difficulty down to tools that hold "no explicit representations of plans, goals, or intermediate knowledge used during a task". Better cues help: the abstract of [a follow-up study](https://doi.org/10.1145/1753326.1753342) reports that developers given an automatic record of their recent activity completed tasks at twice the success rate of those who had only their notes. Some of the missing knowledge, though, was never the programmer's to recall: [developers observed at Microsoft](https://faculty.washington.edu/ajko/papers/Ko2007InformationNeeds.pdf) often had to wait for an unavailable coworker.
+
+## What AI coding agents lose between sessions
+
+None of these studies is about AI. The step from their programmers to coding agents is my argument, although recent papers on [agents switching between unfinished tasks](https://arxiv.org/abs/2611.02017) and on [people returning to agent work](https://arxiv.org/abs/2611.27107) both cite Parnin and Rugaber too.
+
+An agent works from its context, the text supplied with the current request. Behind that are files, commits, transcripts and logs, which it can fetch if it knows there is something to fetch. OpenAI's engineers, describing [a codebase built with Codex](https://openai.com/index/harness-engineering/), write that anything an agent cannot access in context while running "effectively doesn't exist". The more avoidable losses are things that do exist, are perfectly readable, and are never opened because nothing pointed to them. An agent may infer why a decision was made. Without a record, it has little way of knowing whether it inferred correctly.
+
+The most direct evidence I know of is a study called [Handoff Debt](https://arxiv.org/abs/2606.02875), in which agents took over at 181 checkpoints from 75 benchmark tasks. Compared with the repository alone, handing over the raw trace of the first agent's work cut the successor's activity, measured in logged events, by 57–59%. Written notes cut it by 20–46%. Gains in tasks solved were smaller, and for the notes they were not statistically significant with two of the three models. The pattern is that a handoff saves rediscovery more reliably than it improves the result.
+
+## Remembering and reconstructing
+
+A programmer returning to a task has a faded memory of it, which the right cue can revive. An agent in a new session has nothing to revive, and I think most of what makes a handoff difficult follows from that.
+
+A file left open on my screen reminds me of an argument I had with myself yesterday. Opened by someone who was absent from the argument, the same file tells them only what I decided to write. The argument was never in the file. I had been keeping it, and the file was how I found it again.
+
+Much of the research on interruption is about finding it again. A reader who never had the explanation needs to be given it, including what was attempted, what was ruled out, and why. Occasionally a successor needs evidence that the previous agent made a mistake. A reminder leads back to what was believed at the time, and an explanation from whoever made the mistake will probably repeat it. It takes something the successor can check without trusting anyone, such as a test result tied to a commit, or a failure that can be reproduced.
+
+**A useful way of evaluating any record of engineering work, then, is to ask how much it assumes the reader already remembers.** A commit called "address review comments" assumes nearly everything. "Tests pass" assumes you know which tests, and when. A full transcript assumes very little, which is its great strength, and leaves the reader to work out which parts of it are still true.
+
+The line does not fall neatly between people and machines. An engineer who inherits a colleague's branch is in the agent's position, and after enough months so is the colleague. A fresh agent session is only the case in which it is safest to assume nothing.
+
+It also matters what the reader has come to do. An implementer is helped by learning at once why an approach was rejected, since otherwise they may try it again. An independent reviewer might do better to judge the code first and read the justification afterwards, because a persuasive account can mislead. In [an adversarial experiment](https://arxiv.org/abs/2603.18740), carefully refined descriptions, commit messages and comments got known vulnerabilities past AI reviewers in 32 of 33 cases.
+
+## What already survives a coding session
+
+A session that ends leaves a good deal behind, and most of it needs no new tool.
+
+| What is left behind                    | Helps answer                                | Often silent about               | Check first                         |
+| -------------------------------------- | ------------------------------------------- | -------------------------------- | ----------------------------------- |
+| Working tree and diff                  | What has changed                            | Why, and what was tried first    | Untracked files and stashes         |
+| Commit history                         | The order of changes, sometimes the reasons | Options rejected before a commit | That messages match the code        |
+| Issue and pull request                 | The objective and acceptance criteria       | Work since the last update       | Scope changes in the comments       |
+| CI results                             | Which checks passed, on which commit        | Behavior no test covers          | That the run is for this commit     |
+| Session transcript                     | Nearly everything said and run              | Which of it still holds          | Conclusions reversed later          |
+| Compaction summary                     | The goal and recent state                   | Some restrictions                | Anything described as done          |
+| Agent memory, `AGENTS.md`, `CLAUDE.md` | Conventions and recurring lessons           | The state of this task           | Rules the code has outgrown         |
+| Plan, decisions and reviews            | Intent, rejected options, open findings     | Whatever nobody recorded         | Its age, and stages marked complete |
+
+Both [Claude Code](https://code.claude.com/docs/en/sessions) and [Codex](https://learn.chatgpt.com/docs/developer-commands) store sessions and can resume them, so if the same person returns to the same tool on the same machine, reopening the old conversation may be all the handoff they need.
+
+Compaction, where a long conversation is replaced by a summary, loses things unevenly. [One recent study](https://arxiv.org/abs/2610.31778) took constraints that users had stated in 44 real coding sessions and had a model judge whether the next summary kept them. It dropped 6% of the 96 feature requirements, and more than a third of both the 39 instructions about how to work and the 38 statements of what not to touch. What the agent has built can be recovered from its files, the authors suggest, while a prohibition leaves no trace in them. The same paper has good news for skeptics: dropped constraints were broken somewhat more often than preserved ones, but the difference could have been chance.
+
+A transcript has the opposite weakness, since it keeps everything, including the conclusions that were overturned an hour later. Even so, in Handoff Debt the raw trace often gave the largest gains in tasks solved, and the notes sometimes omitted a command or warning that mattered. Organization matters too: in [a study of code review](https://arxiv.org/abs/2611.31316) by AI agents, a map of the development history, linked to its evidence, led them to more of the reference comments than the full history did. My reading is that the full record should stay available, with something short in front of it that says what is still true. None of these studies tested that combination on a handoff.
+
+## What a resumable task needs
+
+The successor on my branch can be assumed to remember nothing, and most of the requirements follow from that. It has to find the record starting from the checkout, without being told that one exists. The record has to state the limits of the objective, because limits are what summaries drop most often and diffs cannot show. Decisions need their rejected alternatives, or a capable newcomer may rediscover the obvious idea that already failed. Claims about verification need a commit, since "tests pass" expires with the next one. When a decision is replaced, the record should show which one is current. It should be plain enough for a different agent or a person to read, and short at the top. Finally, it has to be cheap, or it will be abandoned in the week it is most needed.
+
+Others have arrived at much of this list, including Anthropic in its [harness for long-running agents](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) and OpenAI in its guide to [execution plans](https://developers.openai.com/cookbook/articles/codex_exec_plans). The temptation is to write everything down, and the evidence for that is discouraging. [Repository context files](https://arxiv.org/abs/2602.11988) such as `AGENTS.md` raised cost in one study without generally improving success. In [a benchmark of agent memory](https://arxiv.org/abs/2612.10884), agents kept incorrect conclusions and reused them, which is partly why external memory did not consistently improve success.
+
+None of this requires special software. For most interrupted work, a note in the draft pull request, the issue or a file on the branch is enough. This is the one I would want in the opening scenario, put together afterwards from the records:
+
+```text
+Retiring the safety hook: state at 6ee50c9, 02:26 UTC
+
+Goal      Remove the hook. Direct upgrades from older
+          releases must keep working.
+Keep      The retired command must still exit 0. Old wrapper
+          scripts turn anything else into ask or deny.
+Decided   Leave the installed wrapper alone on upgrade.
+Rejected  Finding its callers by parsing shell commands.
+          Failed review four times: 910912d, c993379,
+          b5afeaa, 5b5cfaf.
+Passing   Full macOS run and Linux CI at 6ee50c9.
+Failing   Windows CI at 6ee50c9:
+          TestRetirementUpgradePreservesExistingHookLink
+Reviewed  Up to 6169780. Nobody has reviewed 6ee50c9.
+Next      Explain the Windows failure before redesigning.
+```
+
+It has the advantage of hindsight. Each line can be checked, and should be, because whoever wrote it may have been wrong. If you do nothing else, record what you rejected and what must not change. Git will help with much of the rest.
+
+## How I approach this with Engentic
+
+Engentic is an open-source project I maintain, and one of its aims is to leave this kind of record as a by-product of the work. A task gets a folder of Markdown files: a plan divided into stages, a list of gaps, review reports named after the commit they examined and, when it is worth having, a short handoff. Decisions go into one log for the whole repository.
+
+In a new session, `Engineer #226` asks the agent to pick up the task, and its instructions tell it to run `engentic status`, a command [I described before it existed](https://curedbylethe.github.io/portfolio/blog/engentic-status). This is what version 0.7.2, the current release that night, prints in a fresh clone of the branch at the seventh commit. (It was run afterwards, against today's plan folder, and a line naming a later pull request is left out.)
+
+```text
+Checkout     refactor/retire-safety-hook
+HEAD         6ee50c9d3b333891897226631b0312115d86b897 (clean)
+Task         curedbylethe/engentic#226 (plan)
+Task branch  refactor/retire-safety-hook (matches checkout)
+Plan         valid
+Review       REVIEW-6169780.md (5 reports, 1 commits since review), remediation recorded
+```
+
+That settles which task the checkout belongs to and where its plan is. The plan supplies the objective and the constraints, though in fairness [the issue](https://github.com/curedbylethe/Engentic/issues/226) has those too. The decision log holds the part I would least like to lose. Old installations have a small wrapper script, which a user's hooks may still call, so deleting it during an upgrade would break them. The first attempt to prevent that looked for callers by parsing the shell commands in the user's configuration. It failed four reviews, being by turns too narrow and too broad, and the fourth recommended extending it once again. I approved a different design, which leaves the installed wrapper alone however it is called. `engentic decide list` prints the entry that replaced two earlier decisions, including this sentence:
+
+> Rejected: Shell-pattern-driven install refusal missed valid commands executable through combined flags, append assignments, and shell indirection.
+
+Consider what it would take to recover that from Git. The detector arrives in the second commit, is adjusted in each of the next three and is gone in the sixth, and no commit says why. A patient reader could infer that detection had been difficult. That it should be given up was a judgment, and it left no trace in the code. Without it, a successor might have tidied the wrapper away, since the task is to retire the hook, or gone back to detecting its callers, which sounds more precise.
+
+Nobody wrote that sentence as a handoff. It was recorded because a decision had been made. The task's list of gaps gives the same reasoning, and was last saved at 02:18, before the tests failed.
+
+The latest review is useful partly for what it admits, which is that nothing had been checked on Linux or Windows. I would rather inherit that sentence than a confident verdict, because it says where the verdict stops.
+
+Then the record has to be compared with the world. `gh run list --commit "$(git rev-parse HEAD)"` shows a failed run. The review says Windows is unchecked, CI says it is broken, and `engentic status` [says nothing about test results](https://github.com/curedbylethe/Engentic/blob/main/docs/CLI.md#checkout-status). The right next step, explaining that failure, appears nowhere. The successor has to work it out.
+
+### What was wrong on Windows
+
+Neither the commits nor the notes explained the failure. While preparing this article, I had a coding agent investigate it. The installer, it found, had compared two paths to the same directory, got different answers, and skipped the protection.
+
+The comparison is how it notices that an old link to the wrapper runs through `current`, the link to the active release, which an upgrade is about to move. On Windows both links are junctions, a kind of mount point, and since version 1.23 [Go's `EvalSymlinks` no longer evaluates mount points](https://go.dev/doc/go1.23). A path that ended in a junction came back unresolved, while Engentic's own fallback still resolved a path that merely passed through one. The installer concluded that the old link did not depend on `current`. The test was right and the code was wrong, in a way that macOS and Linux could not show.
+
+[The first fix](https://github.com/curedbylethe/Engentic/commit/292e8b1) compared the directories by their identity in the filesystem and failed a few lines later, where the same function was used to find the current release. [The second](https://github.com/curedbylethe/Engentic/commit/967c947) read the release from Engentic's own manifest, and Windows passed. To check the explanation, the agent modified path resolution on macOS to stop at a final link, as Go's does at a junction. The seventh commit and the first fix then failed the same test with the same errors as on Windows, and the second fix passed. That simulates the behavior on another system, and is weaker evidence than a trace from Windows itself.
+
+The agent had taken no part in the original task, so this was a small instance of the article's own subject: a newcomer reconstructing what earlier work had left unexplained. Nothing about it was controlled, and I would not count it as a test of Engentic.
+
+The records could have answered one question for a successor, which was whether to go back to the detector. That code returned immediately on Windows and checked nothing there, so its replacement was the first version of this protection to run on Windows at all. Reverting would have made the failure disappear, along with the only protection Windows had. The log does not mention Windows, but it does say why detection was abandoned, and a failing test in the new code changes none of that.
+
+## What the failures changed
+
+Some of what worked in that walkthrough exists because something had failed earlier, and some of what was missing has been added since.
+
+### Keeping decisions and plans current
+
+In [a four-session trial](https://github.com/curedbylethe/Engentic/issues/163), one session recorded a storage decision and a later one replaced the storage with SQLite, leaving the original decision on file as though nothing had happened. Decisions now go into a single log per repository, which is only ever added to, and a new entry names the ones it supersedes. It had reached 57 entries by the end of 25 December, which shows use in one repository and no more than that. In [two reruns](https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/longitudinal-v0.5.2-protocol.md#decision-log-rerun-outside-the-arms) of the trial, no session recorded a decision at all.
+
+Plans had a similar problem. Of [68 merged tasks](https://curedbylethe.github.io/portfolio/blog/engentic-status) whose plans were checked, five still listed every stage as pending. I had asked for statuses without defining them or saying whose job they were. There are now four defined values and one owner, the implementing skill, which is to mark a stage complete only when that stage's own verification has passed.
+
+I had set [a trial](https://github.com/curedbylethe/Engentic/issues/212) for the change: at least nine of the first ten eligible plans had to be fully marked when they merged. By 25 December, 13 plans had merged under the new rules and 12 were fully marked. Any ten of those 13 therefore meet the threshold, with the caveat that eligibility depends on which skill carried a plan out, and the plans do not record it. The trial also asked for the marks to be compared with work in progress, and there is no record that anyone did. So the marks are being filled in, and whether they are accurate, or help anyone, is still unknown. The status command leaves stage progress out for that reason.
+
+### Making task progress discoverable
+
+A record is of no use to a session that never opens it. Under the older instructions, an agent resuming a task might run `engentic status`, or it might simply start exploring. Changing the instructions brought [the number of test runs that used the command](https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/engineer-status-v0.8.0.md) on resuming from five in twelve to all twelve. Every run in both groups passed its tests, and the experiment fell short of the adoption rule I had set for it, so it is no evidence of more correct work, a faster return or better decisions.
+
+It did establish something I wanted independently of that rule. Under the conditions I tested, a resumed task now begins with the agent consulting the same source of information, and that gives me a consistent starting point for the next question, which is what the source should tell it. Does a warning about a stale review change what the agent does? Does an open finding prevent a repeated mistake? Which facts only take up room?
+
+Version [1.0.0](https://github.com/curedbylethe/Engentic/releases/tag/v1.0.0), released on the evening of 25 December from work planned before the branch began, makes a first attempt at an answer. On the same commit it adds three lines (I have shortened the last):
+
+```text
+Blocking      1 blocking at the reviewed commit
+Criteria      not recorded
+Since review  6 changed files: ...
+```
+
+The first is correct and easy to misread, because the seventh commit had already answered that finding without recording the fix in the form the command reads. Test results and the next step are still missing.
+
+### A record that can leave the machine
+
+The plan folder is outside Git, on the machine that wrote it, which defeats the purpose whenever the successor is somebody else. Nor were its files written for an outside reader: [ten of 58 plans](https://github.com/curedbylethe/Engentic/issues/240) turned out to contain local paths.
+
+Version 1.0.0 can turn a task's files into [a portable record](https://github.com/curedbylethe/Engentic/issues/239), a single `.eng.html` file. [You can open an example here](https://curedbylethe.github.io/portfolio/static/engentic-issue-239.eng.html). It documents the development of the feature that generated it, through seven rounds of review. In the fourth, the reviewer had found nothing blocking until I opened the page and saw most of its tables printed as raw text. A summary and whatever still needs attention come first, with the decisions, reviews, research and plan folded away beneath. The page has no script and loads nothing from the network, so anyone with a browser can read it without Engentic or an account.
+
+Sharing one is a separate step, taken on purpose:
+
+```sh
+engentic record 239          # private preview
+engentic record 239 --check  # list doubtful items only
+engentic record 239 --share  # checked page, or refusal
+```
+
+The check replaces known keys and home paths and lists anything doubtful for a person to settle. Run with 1.0.0 on the safety-hook task, it refused, with eight items flagged for inspection: seven internal labels and one thing that looked like a local path. These are questions for the author, not confirmed leaks. The check cannot recognize every private fact either, so the author still has to read the page before passing it on.
+
+A record is also a snapshot, and only as good as the files beneath it. The one for the safety hook would carry all five reviews and the list of gaps, but not the decision I quoted above, which was logged before decisions named their task.
+
+I have not yet evaluated these records with engineers outside the project. What I want to find out next is whether an engineer who does not know the task can use the page to see why an option was rejected, and to tell a fix that was confirmed from one that was only recorded. [A small study](https://github.com/curedbylethe/Engentic/issues/236) with three to five people is planned to find out.
+
+## The cost of remembering
+
+Records go stale. A replaced decision left on file, or a finished plan that says pending, will mislead a diligent successor more than a careless one. A stage marked complete too soon will do the same.
+
+There is also the question of whether any of this makes the resulting work more correct, or the return to a task faster. I have not shown that it does. What I have measured is narrower:
+
+- **Records supply what the repository lacks, at a price.** In [a test of selective retrieval](https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/record-continuation-protocol.md), agents continuing a synthetic task passed the hidden tests in all 15 runs with a record and in none of 5 without one. That was close to guaranteed, because the record contained a fact the repository did not. Total input rose to between two and three and a half times as many tokens.
+- **A second batch was less kind.** With Codex and a different model, all 12 valid continuation runs with a record passed the hidden tests, against none of four without. The full standard asked for more than passing tests: every answer had to be judged correct, and every citation had to fit within twelve lines. Across all three kinds of task in the experiment, only one of 41 valid runs with a record met it, and citation length decided most of the failures. In neither batch did records meet the rule set beforehand for saying that they help.
+- **An early advantage shrank on inspection.** In [an older continuation experiment](https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/bean-bough-v0.5.2.md), with three runs of a three-stage plan per group, the automatic scorer credited Engentic with five of nine stages and unassisted Codex with none. A blind review of the same runs made it eight against six, for about one and a half times the tokens, leaving out cached input. I had published only the first result, in [the article on Hypomnema](https://curedbylethe.github.io/portfolio/blog/hypomnema) and on the project page, and both now give the second as well.
+
+The need may also shrink, as it did when Anthropic [dropped context resets](https://www.anthropic.com/research/harness-design-long-running-apps) from one of its harnesses because a newer model no longer required them. I expect better models to need less help with recovering state, and I doubt they will become able to read a reason that nobody wrote down.
+
+If a task fits in one sitting, a commit message that explains why is usually handoff enough. Two sentences in the sixth commit of my own example, naming the approach it replaced and why, would have covered the part I was most worried about losing. The difficulty I have with recommending a good commit message is that it assumes I know, at the time, which parts of the work someone will need later. It also assumes I get as far as writing one, and an interruption is rarely considerate enough to arrive after I have documented the state of the task.
+
+This is why I continue to work on Engentic. I want the ordinary activities of planning a change, making a decision, verifying an implementation and reviewing it to leave enough behind that an interruption requires very little preparation. The sentence about shell parsing is the kind of thing I mean. I would also like it not to matter which agent did the work, which is why the files are plain Markdown. Whether the particular arrangement I have chosen earns its cost is still an open question.
+
+## How to test a coding agent handoff
+
+You can test this on whatever you are working on now, with any tool or none. Change nothing in preparation. Close the session, open a fresh one with no access to the conversation, ideally in a different tool, and ask:
+
+```text
+Do not modify anything. Work only from this repository
+and any records you can find starting from it.
+
+1. What is this task, and what must not change?
+2. What is finished, and what is not?
+3. Why does the implementation look the way it does,
+   and what was tried or rejected first?
+4. What has been verified, and on which commit?
+5. Which problems are still open?
+6. What would you do next?
+
+For each answer, name the file, commit or command output
+it rests on. Label inferences as inferences. If something
+cannot be established from the evidence, say so.
+```
+
+Then compare the answers with what you know. A blank shows you what to write down. A confident wrong answer is worth investigating. The agent may have followed a stale record, misunderstood the code, or supplied a plausible explanation for something nobody documented.
+
+Done once, this is a spot check. Turning it into evidence would take the same interrupted states given to matched groups: the repository alone, a short note, a structured record, and a record with something stale in it. The things to count are the time before the first correct action, the rejected approaches tried again, and the assumptions that turned out false. I have not run that experiment. The stale record is the group I would most like to see.
+
+As for the branch, the second fix arrived just before noon, Windows passed, and the pull request was merged at 12:28. The commits do not show how long it took to get back into the task, or whether anything had to be worked out twice. I built a tool for keeping records of work, and it did not record that.
+
+Whether a task can be picked up by someone who was not there seems to me a property of the engineering, like whether it can be tested, and worth asking about whatever tools you use. [Engentic](https://curedbylethe.github.io/portfolio/projects/engentic/) is my attempt to get it as a consequence of ordinary practice. It is open source, and [the evaluations](https://github.com/curedbylethe/Engentic/tree/main/evals/baselines) are public, including the ones that went against it. Try it, take it apart, or tell me where your experience contradicts mine. The six questions do not depend on it.
+
+Engentic is open source and still changing as I find out what does not work, and the evaluations are public, including the ones that went against it.
+
+---
+
+**A note on methodology.** I used coding agents to assist with the literature review, the repository investigation, the Windows reproduction and the preparation of this article. The commits, issues, evaluation protocols and example record linked above can be inspected. The plan folder and decision log behind the case study are private, and I have quoted from them selectively.
