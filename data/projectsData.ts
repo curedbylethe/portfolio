@@ -38,16 +38,39 @@ const projectsData: Project[] = [
     tags: ['TypeScript', 'PostgreSQL', 'Redis', 'Docker'],
   },
   {
+    title: 'Engentic',
+    purpose: 'Engineering records for work done by coding agents.',
+    description:
+      'A workflow and Go CLI that has coding agents write down their plans, decisions and reviews, so another person or agent can pick the task up later. Version 1.0.0 can turn a task into one offline page.',
+    eyebrow: 'Dossier 02 · Developer tooling · 2026',
+    href: '/projects/engentic',
+    image: {
+      src: '/static/images/engentic.svg',
+      alt: 'Diagram of the Engentic record: issue, research, plan, commits, pull request, review and follow-ups around a decision log, with a portable record made from them',
+      caption: 'Plate 2 · The record, redrawn from Figure 01',
+    },
+    info: [
+      { label: 'Language', value: 'Go' },
+      { label: 'Platform', value: 'macOS, Linux, Windows; installs into seven coding agents' },
+      { label: 'Status', value: 'v1.0.0 · December 2026' },
+      {
+        label: 'Dossier',
+        value: 'Architecture, a case study with seven reviews, and measurements with their limits',
+      },
+    ],
+    tags: ['Go', 'AI agents', 'CLI', 'Developer tooling'],
+  },
+  {
     title: 'Televim',
     purpose: 'Telegram, without leaving your terminal.',
     description:
       'Read and answer Telegram messages from a terminal, keyboard only. Private conversations, a pure domain crate, and a memory budget that CI enforces.',
-    eyebrow: 'Dossier 02 · Terminal application · 2026',
+    eyebrow: 'Dossier 03 · Terminal application · 2026',
     href: '/projects/televim',
     image: {
       src: '/static/images/televim.png',
       alt: 'Televim terminal interface showing chats and a conversation',
-      caption: 'Plate 2 · Screenshot, from the README',
+      caption: 'Plate 3 · Screenshot, from the README',
     },
     info: [
       { label: 'Language', value: 'Rust' },
@@ -66,12 +89,12 @@ const projectsData: Project[] = [
     purpose: 'A terminal UI framework built for a language, not one application.',
     description:
       'Retained widgets, event routing and cell-aware rendering for Salam, with a separate library for safe signal handling. Both became part of the standard library.',
-    eyebrow: 'Dossier 03 · Language infrastructure · 2026',
+    eyebrow: 'Dossier 04 · Language infrastructure · 2026',
     href: '/projects/basalam',
     image: {
       src: '/static/images/basalam.svg',
       alt: 'Illustration of Basalam and Signal imports in Salam',
-      caption: 'Plate 3 · Illustrative imports',
+      caption: 'Plate 4 · Illustrative imports',
     },
     info: [
       { label: 'Language', value: 'Salam' },
@@ -80,29 +103,6 @@ const projectsData: Project[] = [
       { label: 'Dossier', value: 'Framework design, resize handling and upstream adoption' },
     ],
     tags: ['Salam', 'Terminal', 'Systems'],
-  },
-  {
-    title: 'Engentic',
-    purpose: 'Engineering discipline for AI coding agents.',
-    description:
-      'Plans before code, a decision record people and agents can review, and issues, plans and pull requests linked into one trail. A Go CLI for seven coding agents, tested with preregistered experiments.',
-    eyebrow: 'Dossier 04 · Developer tooling · 2026',
-    href: '/projects/engentic',
-    image: {
-      src: '/static/images/engentic.svg',
-      alt: 'Diagram of the Engentic record: issue, research, plan, commits, pull request, review and follow-ups around a decision log',
-      caption: 'Plate 4 · The record, redrawn from Figure 01',
-    },
-    info: [
-      { label: 'Language', value: 'Go' },
-      { label: 'Platform', value: 'macOS, Linux, Windows; seven coding agents' },
-      { label: 'Status', value: 'v0.5.2 · 11 releases' },
-      {
-        label: 'Dossier',
-        value: 'Identity, architecture, a decision-log case study, measurements',
-      },
-    ],
-    tags: ['Go', 'AI agents', 'Developer tooling'],
   },
 ]
 

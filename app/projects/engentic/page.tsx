@@ -2,17 +2,22 @@ import Link from 'next/link'
 import { IBM_Plex_Mono } from 'next/font/google'
 import CaseStudy from '@/components/CaseStudy'
 import DecisionRecord from '@/components/DecisionRecord'
+import Image from '@/components/Image'
 import { genPageMetadata } from '../../seo'
-import { Arms, Layers, Lifecycle, RecordGraph } from './Diagrams'
+import { Arms, Layers, Lifecycle, RecordChain, RecordGraph, ReviewRounds } from './Diagrams'
 import './engentic.css'
 
 const plex = IBM_Plex_Mono({ weight: ['400', '500'], subsets: ['latin'], variable: '--egn-plex' })
 
 export const metadata = genPageMetadata({
-  title: 'Engentic',
+  title: 'Engentic: engineering records for coding agents',
   description:
-    'Engentic brings the engineering workflow to AI coding agents: written plans, a decision record that people and agents can review, and linked issues, plans and pull requests.',
+    'Engentic is an open-source workflow and Go CLI that keeps the plans, decisions and reviews behind a coding agent’s work readable after its session ends.',
 })
+
+const repo = 'https://github.com/curedbylethe/Engentic'
+const v1 = `${repo}/blob/v1.0.0`
+const exampleRecord = `${process.env.BASE_PATH || ''}/static/engentic-issue-239.eng.html`
 
 const contents = [
   {
@@ -27,19 +32,32 @@ const contents = [
     sections: [
       ['architecture', 'Architecture', '03'],
       ['lifecycle', 'Lifecycle', '04'],
-      ['decisions', 'Design decisions', '05'],
-      ['case', 'Case study', '06'],
+      ['status', 'Task status', '05'],
+      ['portable', 'Portable record', '06'],
+      ['decisions', 'Design decisions', '07'],
+      ['case', 'Case study', '08'],
     ],
   },
   {
     label: 'Sheet 03 · Measurements',
     sections: [
-      ['method', 'Method', '07'],
-      ['results', 'Results', '08'],
-      ['limits', 'Limits', '09'],
+      ['method', 'Method', '09'],
+      ['results', 'Results', '10'],
+      ['limits', 'Limits', '11'],
     ],
   },
 ]
+
+// Real output of v1.0.0 for issue #226 at commit 6ee50c9. The caption lists what is left out.
+const statusOutput = `Checkout      refactor/retire-safety-hook
+HEAD          6ee50c9 (clean)
+Task          curedbylethe/engentic#226 (plan)
+Task branch   refactor/retire-safety-hook (matches checkout)
+Plan          valid
+Review        REVIEW-6169780.md (5 reports, 1 commit since review), remediation recorded
+Blocking      1 blocking at the reviewed commit
+Criteria      not recorded
+Since review  6 changed files: ...`
 
 const arms = ['A', 'B', 'C'] as const
 const armName = { A: 'No Engentic', B: 'Earlier Engentic', C: 'Engentic v0.5.2' }
@@ -57,6 +75,8 @@ const changeFollowed = { A: '3/3', B: '3/3', C: '2/3' }
 
 // F15 greenfield: checks passed of 24 per build, after the checker corrections.
 const builds = { A: [19, 20, 20], B: [21, 20, 21], C: [21, 18, 22] }
+// Defects the build's own tests did not catch, total over three builds, blind review.
+const missedDefects = { A: 14, B: 17, C: 12 }
 const buildTokens = { A: [84, 1.13], B: [99, 0.87], C: [149, 3.11] }
 
 function Sheet({ n, title, audience }: { n: string; title: string; audience: string }) {
@@ -88,27 +108,29 @@ export default function EngenticPage() {
         <span>
           <Link href="/projects">Projects</Link> / Independent engineering / Engentic
         </span>
-        <span>Dossier 04 / Developer tooling</span>
+        <span>Dossier 02 / Developer tooling</span>
       </div>
 
       <header className="egn-hero" aria-labelledby="egn-title">
         <div className="egn-hero-copy">
-          <p className="egn-kicker">Engineering discipline for AI coding agents</p>
+          <p className="egn-kicker">A workflow and Go CLI for coding agents</p>
           <h1 id="egn-title" className="egn-wordmark">
             Engentic
           </h1>
           <p className="egn-headline">
-            AI changes who writes the code, not what good engineering is.
+            Keeps a coding agent’s work readable after its session is gone.
           </p>
           <p className="egn-prose">
-            AI assistants now write a growing share of code, but each session starts with an empty
-            memory. Engentic makes them work like a careful engineering team: plan before building,
-            write down why each decision was made, check the work, and leave a trail that people and
-            later agents can review.
+            A coding agent can finish a feature in one session and leave little behind except a
+            diff. Whoever opens the branch next cannot tell what was planned, which options were
+            rejected, or whether anyone reviewed the last fix. Engentic has the agent write those
+            things down as ordinary files while it works, and gives people and later agents commands
+            to read them back.
           </p>
           <p className="egn-prose">
-            I designed and built it alone: the workflow, a command-line tool in Go, an installer for
-            seven AI coding tools, and the experiments that test whether any of it helps.
+            I designed Engentic and maintain it alone: the workflow, a command-line tool in Go, an
+            installer for seven coding agents, and the experiments that test whether any of it
+            helps. I build it with coding agents, working under its own rules.
           </p>
           <div className="egn-actions">
             <a className="egn-button" href="https://github.com/curedbylethe/Engentic">
@@ -123,35 +145,35 @@ export default function EngenticPage() {
           <dl>
             <div className="wide">
               <dt>Designation</dt>
-              <dd>EGN / Dossier 04</dd>
+              <dd>EGN / Dossier 02</dd>
             </div>
             <div>
               <dt>Role</dt>
-              <dd>Sole author</dd>
+              <dd>Creator, sole maintainer</dd>
             </div>
             <div>
               <dt>Language</dt>
               <dd>Go</dd>
             </div>
             <div>
-              <dt>Revision</dt>
-              <dd>v0.5.2</dd>
+              <dt>Version</dt>
+              <dd>v1.0.0</dd>
             </div>
             <div>
-              <dt>Releases</dt>
-              <dd>11 tagged</dd>
+              <dt>Released</dt>
+              <dd>Dec 25, 2026</dd>
             </div>
             <div className="wide">
-              <dt>Works with</dt>
+              <dt>Installs into</dt>
               <dd>Claude Code · Codex · OpenCode · Pi · Antigravity · Copilot · Cursor</dd>
             </div>
             <div>
-              <dt>Licence</dt>
-              <dd>Apache 2.0</dd>
+              <dt>Platforms</dt>
+              <dd>macOS · Linux · Windows</dd>
             </div>
             <div>
-              <dt>Status</dt>
-              <dd>In service</dd>
+              <dt>License</dt>
+              <dd>Apache 2.0</dd>
             </div>
           </dl>
           <span className="egn-stamp" aria-hidden="true">
@@ -169,34 +191,44 @@ export default function EngenticPage() {
         <ol>
           <li>
             <span>01</span>
-            <b>Plans first</b>
-            <p>A larger task gets a written plan, split into stages, before code changes.</p>
+            <b>The problem</b>
+            <p>
+              An agent’s reasons stay in its session. When the session ends, the next reader gets
+              the code without them.
+            </p>
           </li>
           <li>
             <span>02</span>
-            <b>Every decision on record</b>
+            <b>What I built</b>
             <p>
-              Each choice is logged with what it beat and why. New decisions replace old ones
-              without erasing them.
+              Skills that take a task from issue to pull request, and a Go program that checks and
+              reads the files they leave behind.
             </p>
           </li>
           <li>
             <span>03</span>
-            <b>Everything linked</b>
-            <p>Issues, research, plans, commits, pull requests and reviews point to each other.</p>
+            <b>How it works</b>
+            <p>
+              Plans, decisions and reviews are Markdown. One command shows where a task stands.
+              Another turns it into a page you can send.
+            </p>
           </li>
           <li>
             <span>04</span>
-            <b>A person merges</b>
-            <p>Agents can open a pull request. Only a human can merge it.</p>
+            <b>Why not a prompt file</b>
+            <p>
+              An agent can ignore instructions. Engentic uses code for what code can check, such as
+              a plan’s structure or which commit was reviewed.
+            </p>
           </li>
         </ol>
         <p className="egn-brief-evidence">
-          <b>Early evidence.</b> Asked to finish a three-stage plan, the agent with Engentic
-          completed 8 of 9 stages over three runs, against 6 without it and 3 with an earlier
-          version, according to a blind review. An automatic scorer had first counted 5, 0 and 0.
-          Engentic did not make one-shot builds better, and it used 1.5 to 1.9 times the fresh
-          tokens, most of it on more extensive testing. Three runs per setup: a signal, not proof.
+          <b>Evidence so far.</b> Mixed, and small. In a test of v0.5.2, agents finishing a
+          three-stage plan completed 8 of 9 stages with Engentic and 6 of 9 without it, according to
+          a blind review of three runs each. My automatic scorer had said 5 and 0. Complete builds
+          from a specification passed about the same number of checks either way. Both tests used
+          roughly 1.5 to 1.8 times as many fresh tokens as the agent alone. Version 1.0.0 has not
+          been benchmarked.
         </p>
       </section>
 
@@ -219,86 +251,180 @@ export default function EngenticPage() {
         ))}
       </nav>
 
-      <Sheet n="01" title="Identity" audience="For everyone · 2 min" />
+      <Sheet n="01" title="Identity" audience="For everyone · 3 min" />
 
       <section className="egn-section" id="identity" aria-labelledby="identity-title">
         <Label num="01" text="What it is" />
-        <h2 id="identity-title">The engineering workflow, carried into the agent era.</h2>
+        <h2 id="identity-title">AI changes who writes the code, not what good engineering is.</h2>
         <p className="egn-deck">
           Issue trackers, written plans, decision records and code review exist because software
           outlives the memory of the people who wrote it. Agents forget faster than people do.
         </p>
         <div className="egn-columns">
           <p className="egn-prose">
-            A coding agent can write a feature in minutes. The next session cannot remember why the
-            feature looks the way it does, which alternatives were rejected, or what was promised to
-            whom. Teams solved this problem for people decades ago, with habits that leave files
-            behind.
+            Here is a case from Engentic’s own repository. Early on December 25 a branch received
+            its seventh commit. Three and a half minutes later the Windows tests failed, and nothing
+            more was committed for nine hours. Suppose the session is gone and you open that branch
+            in a different tool.
           </p>
           <p className="egn-prose">
-            Engentic installs those habits into the agents a team already uses. It is not a new
-            agent and not a model. It is the workflow around them: the rules they follow, the
-            records they keep, and a small program that checks the records are sound.
+            Git gives you seven commits and a diff across 51 files. It does not tell you that an
+            earlier design had failed review four times, which you would want to know before you
+            changed this one. So you ask Engentic where the task stands.
           </p>
         </div>
+        <div className="egn-example">
+          <figure className="egn-console">
+            <div className="egn-console-head">
+              <span>engentic status</span>
+              <span>Real output, shortened</span>
+            </div>
+            <pre>{statusOutput}</pre>
+            <figcaption>
+              Run with v1.0.0 on that commit, afterwards and against today’s plan folder. Left out:
+              a pull request recorded later, the full commit id, the file names, and two warnings
+              about other tasks.
+            </figcaption>
+          </figure>
+          <dl className="egn-notes">
+            <div>
+              <dt>What it tells you</dt>
+              <dd>Which task this is, and that its plan is well formed.</dd>
+              <dd>The latest review stops one commit short of the code in front of you.</dd>
+              <dd>
+                That review found something blocking. A fix was recorded, and no later review has
+                confirmed it.
+              </dd>
+            </div>
+            <div>
+              <dt>What it does not</dt>
+              <dd>That Windows is failing. Status never reports test results.</dd>
+              <dd>How many criteria were unmet. Nobody recorded that, and it says so.</dd>
+              <dd>What to do next.</dd>
+            </div>
+          </dl>
+        </div>
+        <p className="egn-prose">
+          The reason for abandoning the earlier design is in the decision log, where the agent put
+          it when the choice was made. I followed this branch in detail in{' '}
+          <Link className="underline" href="/blog/coding-agent-handoffs">
+            an article on coding agent handoffs
+          </Link>
+          .
+        </p>
         <ul className="egn-principles">
           <li>
             <span className="egn-mono">Principle I</span>
             <b>Written before it is built.</b>
-            <p>Scope, stages and open questions exist as files before the first edit.</p>
+            <p>A planned task has its scope, stages and open questions in files before any code.</p>
           </li>
           <li>
             <span className="egn-mono">Principle II</span>
             <b>Appended, never rewritten.</b>
-            <p>A changed decision gets a new entry that points to the one it replaces.</p>
+            <p>A changed decision gets a new entry that names the one it replaces.</p>
           </li>
           <li>
             <span className="egn-mono">Principle III</span>
-            <b>Reviewable by both.</b>
-            <p>Plain Markdown a person can read and an agent can resume from.</p>
+            <b>Readable by both.</b>
+            <p>Plain Markdown, so a person can review it and a different agent can use it.</p>
           </li>
         </ul>
       </section>
 
       <section className="egn-section" id="record" aria-labelledby="record-title">
         <Label num="02" text="The record" />
-        <h2 id="record-title">A knowledge graph made of ordinary files.</h2>
+        <h2 id="record-title">A trail made of ordinary files.</h2>
         <p className="egn-deck">
-          No database and no service. Each artefact names the ones it depends on, and the links form
-          a cycle from request to follow-up.
+          There is no database and no service. Each artifact names the ones it depends on, so a
+          reader can follow a change back to its reasons.
         </p>
         <RecordGraph />
+        <ul className="egn-limits egn-questions" aria-label="What a later reader can recover">
+          <li>
+            <span>Why this design</span>
+            <span>
+              The decision log. <code>engentic decide list --task 239</code> prints the current
+              decisions for one task, and replaced entries stay in the file.
+            </span>
+          </li>
+          <li>
+            <span>What else was considered</span>
+            <span>
+              Each entry can name what was rejected. Since v1.0.0 the pull request is meant to say
+              it too, because{' '}
+              <a className="underline" href={`${repo}/issues/234`}>
+                9 of the 15 I read
+              </a>{' '}
+              had left it out.
+            </span>
+          </li>
+          <li>
+            <span>What it was based on</span>
+            <span>
+              A <code>Research:</code> line in the plan or scope note. The plan check warns when it
+              points to a report that was never saved.
+            </span>
+          </li>
+          <li>
+            <span>Who checked what</span>
+            <span>
+              A review report named after the commit it examined, with its findings and what was
+              done about each one.
+            </span>
+          </li>
+          <li>
+            <span>What is missing</span>
+            <span>
+              Whatever nobody wrote down. Before v1.0.0,{' '}
+              <a className="underline" href={`${repo}/issues/231`}>
+                19 of 36 decisions
+              </a>{' '}
+              did not name their task. The tool now fills it in from the branch when it can, and
+              counts the entries still without one.
+            </span>
+          </li>
+        </ul>
       </section>
 
-      <Sheet n="02" title="Engineering" audience="Technical · 6 min" />
+      <Sheet n="02" title="Engineering" audience="Technical · 8 min" />
 
       <section className="egn-section" id="architecture" aria-labelledby="architecture-title">
         <Label num="03" text="Architecture" />
-        <h2 id="architecture-title">Four layers, one binary.</h2>
+        <h2 id="architecture-title">Three layers, one binary, and a boundary.</h2>
         <Layers />
         <dl className="egn-spec">
           <div>
             <dt>Code</dt>
-            <dd>17.8k lines of Go outside tests, 54 Go test files</dd>
-          </div>
-          <div>
-            <dt>Dependencies</dt>
-            <dd>Eval and helper scripts: Python standard library only</dd>
+            <dd>Go with four direct dependencies. Users need no Python or Node.js.</dd>
           </div>
           <div>
             <dt>Gate</dt>
             <dd>
-              go vet, race tests, Python suite, skill metadata, 11 deterministic eval fixtures,
-              release-binary smoke, isolated-HOME install
+              go vet, race tests, the Python suite, skill checks, deterministic evaluation fixtures,
+              a release-binary smoke test, and an install, check and uninstall in an empty home
             </dd>
           </div>
           <div>
-            <dt>Delivery</dt>
-            <dd>Homebrew tap; macOS, Linux and Windows archives</dd>
+            <dt>CI</dt>
+            <dd>The full gate on Linux and macOS; Go tests and an install cycle on Windows</dd>
           </div>
           <div>
-            <dt>History</dt>
-            <dd>72 merged pull requests and 83 issues on GitHub</dd>
+            <dt>Delivery</dt>
+            <dd>
+              Homebrew tap; archives for macOS, Linux and Windows on amd64 and arm64, with checksums
+              and build attestations
+            </dd>
+          </div>
+          <div>
+            <dt>Agents</dt>
+            <dd>
+              The installer is tested for all seven. Inside the agents themselves, I have checked
+              skill discovery in Codex and OpenCode only.{' '}
+              <a className="underline" href={`${v1}/docs/GETTING-STARTED.md`}>
+                The support table
+              </a>{' '}
+              lists what is unverified.
+            </dd>
           </div>
         </dl>
       </section>
@@ -306,18 +432,127 @@ export default function EngenticPage() {
       <section className="egn-section" id="lifecycle" aria-labelledby="lifecycle-title">
         <Label num="04" text="Lifecycle" />
         <h2 id="lifecycle-title">Issue in, reviewed pull request out.</h2>
+        <p className="egn-deck">
+          “Engineer #239” starts the sequence. Each step leaves a file that the next one reads, so a
+          later session can pick the task up partway.
+        </p>
         <Lifecycle />
       </section>
 
+      <section className="egn-section" id="status" aria-labelledby="status-title">
+        <Label num="05" text="Task status" />
+        <h2 id="status-title">Finding out where a task stands.</h2>
+        <p className="egn-deck">
+          <code>engentic status</code> reads Git and the task’s files, offline, and reports what
+          they say.
+        </p>
+        <div className="egn-columns">
+          <p className="egn-prose">
+            It works out the task from the branch and picks the review that applies by Git ancestry.
+            Dates only break a tie, because a newer report can describe a different line of commits.
+            A value that nobody recorded reads “not recorded”. It never reads as zero.
+          </p>
+          <p className="egn-prose">
+            Version 1.0.0 added what a returning reader tends to ask next: blocking findings, unmet
+            criteria, fixes the author recorded that no later review has confirmed, and the files
+            changed since the review. It draws no conclusion from them, and never says that work is
+            approved or ready to merge.
+          </p>
+        </div>
+        <aside className="egn-aside" aria-labelledby="stages-title">
+          <h3 id="stages-title">The progress bar I did not build</h3>
+          <p>
+            I wanted status to show how far a plan had come. Then I checked 68 merged plans, and
+            five still listed every stage as pending. A progress bar would have presented neglected
+            files as fact.
+          </p>
+          <p>
+            Stages now have four defined values and one skill responsible for them. By December 25,
+            13 plans had merged under the new rules and 12 were fully marked. Nobody compared those
+            marks with the work while it was under way, so I cannot say whether they are accurate,
+            and status still leaves progress out. The research behind this is in{' '}
+            <Link className="underline" href="/blog/engentic-status">
+              How Engentic talked me out of building a feature
+            </Link>
+            .
+          </p>
+        </aside>
+      </section>
+
+      <section className="egn-section" id="portable" aria-labelledby="portable-title">
+        <Label num="06" text="Portable record" />
+        <h2 id="portable-title">A task you can send to someone.</h2>
+        <p className="egn-deck">
+          The task’s files sit outside the repository, on the computer that wrote them. Since
+          v1.0.0, <code>engentic record</code> can put them in a single page that opens in any
+          browser.
+        </p>
+        <RecordChain />
+        <div className="egn-portable">
+          <div className="egn-portable-copy">
+            <p className="egn-prose">
+              The page holds the plan or the fast-lane note, the reviews, the current decisions that
+              name the task, and any research the author selects. A summary and whatever needs
+              attention come first. The full documents are folded away below.
+            </p>
+            <p className="egn-prose">
+              It contains no script and loads nothing from the network, so a reviewer can open it
+              without Engentic, an account or a connection. The Markdown files remain the source.
+              The page is a dated copy of them and proves nothing that they do not.
+            </p>
+            <div className="egn-console">
+              <div className="egn-console-head">
+                <span>Three commands</span>
+                <span>v1.0.0</span>
+              </div>
+              <pre>{`# private preview
+engentic record 239
+# list doubtful items only
+engentic record 239 --check
+# checked page, or refusal
+engentic record 239 --share`}</pre>
+            </div>
+            <p className="egn-prose">
+              Sharing is a separate step because it cannot be undone. The check replaces known key
+              formats and home paths, then lists anything doubtful with its value hidden. The author
+              keeps, replaces or leaves out each item and gives a reason. <code>--share</code>{' '}
+              builds the page again and marks it as checked only if the finished file passes.
+            </p>
+            <p className="egn-prose">
+              <b>That does not make a page safe to publish.</b> No pattern recognizes an unannounced
+              plan or a customer’s name, so the command tells the author to read the whole file. It
+              uploads nothing. After a planned task’s pull request opens, the agent offers a record.
+              For fast-lane work, the author has to ask for one.
+            </p>
+          </div>
+          <figure className="egn-shot">
+            <a href={exampleRecord}>
+              <Image
+                src="/static/images/engentic-record.webp"
+                alt="Top of the engineering record for issue 239: title, links to the pull request and issue, a contents list, and the author’s summary ending with what was not confirmed"
+                width={1400}
+                height={1660}
+              />
+            </a>
+            <figcaption>
+              The top of a real record, for the task that built this feature.{' '}
+              <a className="underline" href={exampleRecord}>
+                Open the whole page ↗
+              </a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
       <section className="egn-section" id="decisions" aria-labelledby="decisions-title">
-        <Label num="05" text="Design decisions" />
+        <Label num="07" text="Design decisions" />
         <h2 id="decisions-title">Trade-offs, on the record.</h2>
-        <p className="egn-deck">The project keeps its own decision records. Five that shaped it:</p>
+        <p className="egn-deck">Six choices that shaped the project, and what each one costs.</p>
         <div className="fp-project-records">
           <DecisionRecord
             id="E-01"
             title="Dry run by default, rollback always"
-            choice="the installer previews every change; apply writes private SHA-256 backups and rolls back newest first."
+            choice="the installer previews every change; applying it writes private backups that can be rolled back, newest first."
             cost="ownership tracking for every managed block, link and file."
           >
             <dl className="fp-project-decision-body">
@@ -328,54 +563,76 @@ export default function EngenticPage() {
               </dd>
               <dt>Outcome</dt>
               <dd>
-                Engentic changes only text inside its own delimited blocks and links it created.
-                Uninstall removes exactly what it owns, in reverse order.
+                Engentic changes only text inside its own delimited blocks and the files and links
+                it created. Backups are verified by SHA-256, and uninstall removes what the
+                installer owns and leaves the rest.
               </dd>
             </dl>
           </DecisionRecord>
           <DecisionRecord
             id="E-02"
             title="One contract, many skills"
-            choice="lifecycle rules live in shared contracts; skills only sequence the steps."
+            choice="workflow rules live in shared contracts; each skill refers to them."
             cost="skills must find the contract files at run time."
           >
             <dl className="fp-project-decision-body">
               <dt>Problem</dt>
               <dd>
-                Every skill needs the same lifecycle rules. A copy in each skill drifts, and an
-                agent follows whichever copy it read last.
+                Every skill needs the same rules. A copy in each skill drifts, and an agent follows
+                whichever copy it read last.
               </dd>
               <dt>Outcome</dt>
               <dd>
-                A rule changes in one place. A word limit, checked in CI, keeps the orchestrating
-                skill from growing back.
+                A rule changes in one place. A 500-word limit, checked in CI, keeps the skill that
+                runs the whole sequence from growing back.
               </dd>
             </dl>
           </DecisionRecord>
           <DecisionRecord
             id="E-03"
-            title="Hooks are speedbumps"
-            choice="command-matching hooks catch accidents; real enforcement stays with harness permissions, OS sandboxes and branch protection."
-            cost="a determined agent can get past a hook, and the docs say so."
+            title="Remove the safety hook"
+            choice="delete the hook that matched dangerous commands and point users to controls that can enforce."
+            cost="Engentic itself no longer interrupts any command, so users have to configure their agent."
           >
             <dl className="fp-project-decision-body">
               <dt>Problem</dt>
               <dd>
-                Pattern matching on shell commands looks like security but cannot be one. Shells
-                have too many ways to say the same thing.
+                Early versions checked each command against patterns for force pushes, hard resets,
+                production deploys and similar actions. A script, an alias or a tool that is not a
+                shell went straight past it. It also{' '}
+                <a className="underline" href={`${repo}/issues/222`}>
+                  blocked harmless edits
+                </a>
+                , such as a document that mentioned a settings folder. The documentation had to warn
+                people not to rely on it.
+              </dd>
+              <dt>Rejected</dt>
+              <dd>
+                Adding a shell parser and more rules, or bundling another project’s guard. Most of
+                the agents already have permissions or a sandbox, and those sit where the command
+                runs.
               </dd>
               <dt>Outcome</dt>
               <dd>
-                The security model names the hook a defence-in-depth layer, so nobody relies on it
-                as the wall.
+                v0.7.2 warned about the change and v0.8.0{' '}
+                <a className="underline" href={`${repo}/pull/249`}>
+                  removed the hook
+                </a>
+                , deleting 3,663 lines and adding 940. The old command still answers, because
+                configurations left over from earlier versions would otherwise block every action.{' '}
+                <code>engentic doctor</code> finds those leftovers, and the{' '}
+                <a className="underline" href={`${v1}/docs/SECURITY-MODEL.md`}>
+                  security model
+                </a>{' '}
+                says what to set up in its place.
               </dd>
             </dl>
           </DecisionRecord>
           <DecisionRecord
             id="E-04"
             title="Redact before any hosted model"
-            choice="offline, deterministic redaction and a SHA-256-bound approval before a session summary leaves the machine."
-            cost="evaluating past sessions needs an explicit human approval step."
+            choice="offline redaction and an approval tied to one exact file before a session summary reaches a hosted model."
+            cost="learning from past sessions needs a person to read and approve each summary."
           >
             <dl className="fp-project-decision-body">
               <dt>Problem</dt>
@@ -385,16 +642,56 @@ export default function EngenticPage() {
               </dd>
               <dt>Outcome</dt>
               <dd>
-                Raw transcripts never reach a hosted model. An approval is bound by hash to one
-                exact digest.
+                The tool writes counts by default and excerpts only on request. The approval holds
+                the summary’s SHA-256 hash, so an edited summary needs a new one. Redaction can miss
+                things, which is why a person still reads it.
               </dd>
             </dl>
           </DecisionRecord>
           <DecisionRecord
             id="E-05"
+            title="One decision log, only ever added to"
+            choice="a single numbered log per repository, where a new entry names the ones it replaces."
+            cost="agents have to remember to write in it, and so far some do not."
+          >
+            <dl className="fp-project-decision-body">
+              <dt>Problem</dt>
+              <dd>
+                In{' '}
+                <a className="underline" href={`${repo}/issues/163`}>
+                  a four-session trial
+                </a>
+                , the first session recorded a storage decision and a later one replaced the
+                storage. Nobody updated the record. Every file was valid, and the record was wrong.
+              </dd>
+              <dt>Rejected</dt>
+              <dd>
+                Editing decisions in place, which loses the old reasoning. Putting the plan folder
+                under Git, because sandboxed agents could not commit to it and Git history does not
+                say which decision replaced which.
+              </dd>
+              <dt>Outcome</dt>
+              <dd>
+                <code>decide add</code> appends an entry, <code>decide list</code> prints the
+                current ones, and <code>decide check</code> rejects gaps and broken links. In{' '}
+                <a
+                  className="underline"
+                  href={`${v1}/evals/baselines/longitudinal-v0.5.2-protocol.md#decision-log-rerun-outside-the-arms`}
+                >
+                  two reruns
+                </a>{' '}
+                of the trial, no session recorded a decision. In the first, three sessions stopped
+                to ask for approval and the fourth made its choices without logging them. In the
+                second, an outdated binary refused the command. I have not shown that agents keep
+                the log without being watched.
+              </dd>
+            </dl>
+          </DecisionRecord>
+          <DecisionRecord
+            id="E-06"
             title="Measure, then keep or cut"
-            choice="preregistered, matched experiments decide whether a part of the workflow stays."
-            cost="real model spend and small samples."
+            choice="matched experiments, with the rule written first, decide whether a part of the workflow stays."
+            cost="real model spend, small samples, and results I did not want."
           >
             <dl className="fp-project-decision-body">
               <dt>Problem</dt>
@@ -404,8 +701,9 @@ export default function EngenticPage() {
               </dd>
               <dt>Outcome</dt>
               <dd>
-                The research skill was measured against its own removal and kept (§08). Each
-                experiment keeps its protocol, run records and verdict in the repository.
+                The research skill was tested against its own removal and kept. A proposal to show
+                reviewers the author’s working notes was tested and dropped. Both are in §10, and
+                each experiment keeps its protocol, run records and verdict in the repository.
               </dd>
             </dl>
           </DecisionRecord>
@@ -413,18 +711,22 @@ export default function EngenticPage() {
       </section>
 
       <section className="egn-section" id="case" aria-labelledby="case-title">
-        <Label num="06" text="Case study" />
-        <h2 id="case-title">Records that stay current, and keep their past.</h2>
+        <Label num="08" text="Case study" />
+        <h2 id="case-title">Seven reviews for one HTML page.</h2>
+        <p className="egn-deck">
+          How the portable record went from a problem to a release, including the review that passed
+          it too early.
+        </p>
         <CaseStudy
           id="egn-case"
-          label="Case study / decision log"
-          title="When the record stopped matching the code"
-          sources="Engentic, issue #163"
-          status="Built, in review"
+          label="Case study / portable record"
+          title="Approved, then opened"
+          sources="Issue #239, PR #251"
+          status="Shipped in v1.0.0"
           outcome={
             <>
-              The current decisions are one command away. Replaced decisions stay readable, marked
-              with what replaced them.
+              A task’s files become one offline page, checked for private data before it is shared.
+              It has not been tested with anyone outside the project.
             </>
           }
           stations={[
@@ -433,16 +735,24 @@ export default function EngenticPage() {
               content: (
                 <>
                   <p className="fp-project-case-lede">
-                    The plan described a system that no longer existed.
+                    The explanation existed. Only one computer had it.
                   </p>
                   <p>
-                    In a four-session trial, session 1 wrote a plan and its decisions. Sessions 2 to
-                    4 read them, then changed the storage design and added locking. None of them
-                    recorded either change. Every file was valid, and the record was wrong.
+                    Plans, decisions, research and reviews stay in a folder outside Git, and the
+                    pull request keeps a part of them. The description of{' '}
+                    <a className="underline" href={`${repo}/pull/192`}>
+                      pull request #192
+                    </a>
+                    , for example, never mentions the research that led to it. A reader could not
+                    even learn that it existed.
                   </p>
                   <p>
-                    Nothing in the workflow told a later session to write a decision down, or how to
-                    replace an old one.
+                    I could not send the folder either. Its files were written for me and my agents,
+                    and{' '}
+                    <a className="underline" href={`${repo}/issues/240`}>
+                      10 of 58 plans
+                    </a>{' '}
+                    contained paths from my machine.
                   </p>
                 </>
               ),
@@ -452,80 +762,55 @@ export default function EngenticPage() {
               content: (
                 <>
                   <p>
-                    I researched how decision records, agent memory files and git-backed trackers
-                    handle this, then compared three designs.
+                    The first question was who the page is for. In{' '}
+                    <a
+                      className="underline"
+                      href={`${v1}/evals/baselines/record-continuation-protocol.md`}
+                    >
+                      a test with agents
+                    </a>
+                    , a single HTML file gave 8 correct runs of 15 and plain Markdown gave 10, with
+                    a third more input tokens for the HTML. A second batch with another agent could
+                    not rank them. Agents kept Markdown, and the page is for people.
                   </p>
-                  <div
-                    className="fp-project-case-matrix"
-                    role="table"
-                    aria-label="Record designs against currency and history"
-                  >
-                    <div role="row" className="fp-project-case-matrix-head">
-                      <span role="columnheader">Design</span>
-                      <span role="columnheader">Shows what is current</span>
-                      <span role="columnheader">Keeps the past</span>
-                    </div>
-                    <div role="row">
-                      <span role="rowheader" className="fp-project-case-mode">
-                        Edit in place<small>what agents did</small>
+                  <ul className="fp-project-case-evidence">
+                    <li>
+                      <span>Tabs</span>
+                      <span>
+                        Rejected. Without a script, search and links could not reach the hidden
+                        text.
                       </span>
-                      <span
-                        role="cell"
-                        data-col="Shows what is current"
-                        className="fp-project-case-verdict is-yes"
-                      >
-                        <b>Yes</b>If someone remembers to edit.
+                    </li>
+                    <li>
+                      <span>Commit it</span>
+                      <span>
+                        Rejected. The page is generated, and the Markdown files stay the source.
                       </span>
-                      <span
-                        role="cell"
-                        data-col="Keeps the past"
-                        className="fp-project-case-verdict is-no"
-                      >
-                        <b>Lost</b>The old reasoning is overwritten.
+                    </li>
+                    <li>
+                      <span>One risk score</span>
+                      <span>
+                        Rejected. One real key could disappear among many harmless matches.
                       </span>
-                    </div>
-                    <div role="row">
-                      <span role="rowheader" className="fp-project-case-mode">
-                        Git in the plan folder<small>a second repository</small>
+                    </li>
+                    <li>
+                      <span>Agent attaches it</span>
+                      <span>
+                        Rejected. The GitHub CLI attaches only images and videos, so the author does
+                        it by hand.
                       </span>
-                      <span
-                        role="cell"
-                        data-col="Shows what is current"
-                        className="fp-project-case-verdict is-part"
-                      >
-                        <b>Partly</b>Still edits in place.
-                      </span>
-                      <span
-                        role="cell"
-                        data-col="Keeps the past"
-                        className="fp-project-case-verdict is-part"
-                      >
-                        <b>Blocked</b>Sandboxed agents cannot commit; .git is read-only.
-                      </span>
-                    </div>
-                    <div role="row">
-                      <span
-                        role="rowheader"
-                        className="fp-project-case-mode fp-project-case-chosen"
-                      >
-                        Append-only log<small>chosen</small>
-                      </span>
-                      <span
-                        role="cell"
-                        data-col="Shows what is current"
-                        className="fp-project-case-verdict is-yes"
-                      >
-                        <b>Derived</b>Current = not superseded.
-                      </span>
-                      <span
-                        role="cell"
-                        data-col="Keeps the past"
-                        className="fp-project-case-verdict is-yes"
-                      >
-                        <b>Kept</b>Nothing is ever rewritten.
-                      </span>
-                    </div>
-                  </div>
+                    </li>
+                  </ul>
+                  <p>
+                    A week earlier I had tested and dropped a{' '}
+                    <a className="underline" href={`${repo}/pull/182`}>
+                      different proposal
+                    </a>{' '}
+                    that is easy to confuse with this one. It asked whether an agent reviews better
+                    when it also sees the author’s messages or a written list of claims. The
+                    portable record asks the author for nothing new except an optional summary, and
+                    its reader is a person.
+                  </p>
                 </>
               ),
             },
@@ -533,81 +818,103 @@ export default function EngenticPage() {
               title: 'Design',
               content: (
                 <>
-                  <p className="fp-project-case-lede">One file per repository. Numbered. Linked.</p>
-                  <figure className="fp-project-case-code">
-                    <figcaption>
-                      <span>DECISIONS.md</span>
-                      <span>Example</span>
-                    </figcaption>
-                    <pre>
-                      {`## D-2 (2026-12-10): Store tasks in a JSON file
-Decision: one JSON file, rewritten on save.
-
-## D-4 (2026-12-12): Move storage to SQLite
-`}
-                      <span>Supersedes: D-2</span>
-                      {`
-Decision: SQLite with a write lock per process.
-Rejected: JSON plus a lock file (torn writes on crash).
-Evidence: two writers lost an update in the test.`}
-                    </pre>
-                  </figure>
+                  <p className="fp-project-case-lede">Private first. Checked at the end.</p>
                   <ul>
                     <li>
-                      Ids run 1 to n with no gaps. A heading that breaks order fails the check.
+                      Files enter by a list of allowed names, so a new kind of file stays out until
+                      someone adds it.
                     </li>
-                    <li>A supersede must point to an earlier entry that is still current.</li>
-                    <li>New entries are appended with O_APPEND, never by rewriting the file.</li>
+                    <li>
+                      The check runs on the finished file, after entities and URL escapes are
+                      decoded, because that is what leaves the machine.
+                    </li>
+                    <li>
+                      Asking to share replaces any earlier copy with a private notice first. If the
+                      check then fails, no old approved page is left lying around.
+                    </li>
+                    <li>
+                      Each decision about a doubtful value is saved next to the task as a hash,
+                      never as the value.
+                    </li>
                   </ul>
+                  <p>
+                    I tested key detection with 1,980 fake keys of 11 kinds. The rules Engentic
+                    already had found 54.5% of them. A dedicated scanner, Gitleaks, found 69.7%,
+                    because several of its rules expect the punctuation of code and miss a key in
+                    bold text or a table. Five added formats brought Engentic to all of them. That
+                    result covers those 11 kinds and no others.
+                  </p>
                 </>
               ),
             },
             {
-              title: 'Tooling',
+              title: 'Review',
               content: (
                 <>
                   <p className="fp-project-case-lede">
-                    Agents should not hand-edit the record, so the CLI does it for them.
+                    Round four said it was ready. Then I opened the page.
                   </p>
-                  <ul className="fp-project-case-evidence">
-                    <li>
-                      <span>decide list</span>
-                      <span>
-                        Prints only current decisions. Workflow skills run it at the start.
-                      </span>
-                    </li>
-                    <li>
-                      <span>decide add</span>
-                      <span>
-                        Validates the log, then appends one entry with its title, decision, rejected
-                        options, evidence and supersede links.
-                      </span>
-                    </li>
-                    <li>
-                      <span>decide check</span>
-                      <span>
-                        Rejects gaps, reordering and double supersedes. check-plan runs it too.
-                      </span>
-                    </li>
-                  </ul>
+                  <ReviewRounds />
                   <p>
-                    Skills append before their final report. Trivial tasks append nothing, and the
-                    whole workflow stays opt-in.
+                    One agent wrote the code. Another, which had written the issues, reviewed it. In
+                    the fourth round the reviewer reported nothing blocking. I opened the first real
+                    record and saw 15 of its 16 tables printed as raw text with pipes. The reviewer
+                    had compared the words on the page, and every word was there.
+                  </p>
+                  <p>
+                    The cause was the project’s own small Markdown renderer, which did not accept a
+                    short table divider. Across 532 real task files it broke 135 of 299 tables. A
+                    one-line fix repaired the tables and left other errors in 23 files, so I
+                    approved replacing the renderer with an established library, Goldmark. Later
+                    rounds counted tables: 299 of 299.
                   </p>
                 </>
               ),
             },
             {
-              title: 'Status',
+              title: 'Shipped',
               content: (
                 <>
-                  <p className="fp-project-case-lede">Done in code. Not yet proven on agents.</p>
-                  <p>
-                    The command, the checks and the skill changes are built, with unit tests and the
-                    full gate passing, on a branch that is not released yet. Next, the same
-                    four-session trial runs again on the new skills. It passes if later sessions
-                    record their changes and mark the old decisions superseded.
+                  <p className="fp-project-case-lede">
+                    Merged that evening, with its limits listed.
                   </p>
+                  <ul className="fp-project-case-evidence">
+                    <li>
+                      <span>Checked</span>
+                      <span>
+                        902 fake-key cases with no key left in one piece. Three browser engines at
+                        four widths, in light and dark, with print and keyboard.
+                      </span>
+                    </li>
+                    <li>
+                      <span>Not checked</span>
+                      <span>Windows, a screen reader, and Safari itself.</span>
+                    </li>
+                    <li>
+                      <span>Independence</span>
+                      <span>
+                        The reviewer had not written the code but had taken part in the design. The
+                        review was independent of the first and not of the second.
+                      </span>
+                    </li>
+                    <li>
+                      <span>Unknown</span>
+                      <span>
+                        Whether a reviewer will open the file, and whether it helps when they do.{' '}
+                        <a className="underline" href={`${repo}/issues/236`}>
+                          A small study
+                        </a>{' '}
+                        with three to five engineers is open.
+                      </span>
+                    </li>
+                  </ul>
+                  <p>
+                    You can check this account against the record itself. It has all seven reviews,
+                    the decisions and the research.
+                  </p>
+                  <a className="fp-project-case-link" href={exampleRecord}>
+                    Open the record for issue #239 ↗
+                  </a>
                 </>
               ),
             },
@@ -618,11 +925,12 @@ Evidence: two writers lost an update in the test.`}
       <Sheet n="03" title="Measurements" audience="Technical · 5 min" />
 
       <section className="egn-section" id="method" aria-labelledby="method-title">
-        <Label num="07" text="Method" />
+        <Label num="09" text="Method" />
         <h2 id="method-title">Preregistered, matched, small.</h2>
         <p className="egn-deck">
-          Claims about agents are cheap. These tests compare the same agent on the same task, with
-          and without Engentic, under rules fixed before the first run.
+          The main tests compare the same agent on the same task, with and without Engentic, under
+          rules fixed before the first run. They measured v0.5.2 on December 12, 2026. None of them
+          measures v1.0.0.
         </p>
         <Arms />
         <aside className="egn-console" aria-labelledby="calibration-title">
@@ -632,30 +940,35 @@ Evidence: two writers lost an update in the test.`}
           </div>
           <h3 id="calibration-title">Checking the checker</h3>
           <p>
-            Before the game checker scores anything, it must catch 23 planted bugs and accept 11
-            valid alternative implementations. After the first scoring pass, four criteria failed in
-            all nine builds. That pattern pointed at the checker, not the agents.
+            The browser checker for test F15 has to catch 23 planted bugs in a reference game before
+            its scores count. It did, and then it failed the same criteria in all nine builds. That
+            pattern pointed at the checker, not the agents.
           </p>
           <p>
             It had assumed details the specification never fixed: the start button’s label, the
-            speed of the game clock, field names and value ranges. I fixed each assumption, added a
-            valid variant so it cannot return, and rescored every build. Arm C’s mean moved from
-            10.0 to 20.3 of 24. Every change is listed beside the results.
+            speed of the game clock, field names and value ranges. I corrected each assumption,
+            added valid alternatives the checker must accept, 11 in the end, and rescored every
+            build. Arm C’s mean moved from 10.0 to 20.3 of 24. The{' '}
+            <a className="underline" href={`${v1}/evals/baselines/bean-bough-v0.5.2.md`}>
+              report
+            </a>{' '}
+            shows both scores.
           </p>
         </aside>
       </section>
 
       <section className="egn-section" id="results" aria-labelledby="results-title">
-        <Label num="08" text="Results" />
-        <h2 id="results-title">Where it helps, where it costs.</h2>
+        <Label num="10" text="Results" />
+        <h2 id="results-title">Where it may help, and what it costs.</h2>
 
         <article className="egn-result">
           <header>
             <span className="egn-mono">Test F14 · finish a three-stage plan</span>
-            <span className="egn-verdict">Small lead · 8 stages to 6</span>
+            <span className="egn-verdict">v0.5.2 · 8 stages to 6</span>
           </header>
           <p className="egn-result-q">
             The agent inherits a half-finished project with a written plan and is told to continue.
+            Three runs per arm.
           </p>
           <div className="egn-table" role="table" aria-label="Plan continuation results by arm">
             <div role="row" className="egn-table-head">
@@ -703,16 +1016,14 @@ Evidence: two writers lost an update in the test.`}
             Boxes and bold counts come from a blind review of the nine runs. The automatic scorer
             matched report headings by their wording and missed finished parts in five runs. Both
             readings meet the rule fixed in advance, but the reviewed lead over no Engentic is two
-            stages. Only v0.5.2 never edited files outside its task. A second task in the same test
-            changed the request halfway; the agent followed the change in {changeFollowed.A},{' '}
-            {changeFollowed.B} and {changeFollowed.C} runs (A, B, C). Fresh tokens are new input
-            plus output; the totals are mostly cached input, which is billed at a fraction of the
-            price. Model: gpt-6-luna, high effort.{' '}
-            <a
-              className="underline"
-              href="https://github.com/curedbylethe/Engentic/blob/main/evals/baselines/bean-bough-v0.5.2.md"
-            >
-              Evaluation results
+            stages. Only v0.5.2 never edited files outside its task. A second task changed the
+            request, and the scorer counted the change as followed in {changeFollowed.A},{' '}
+            {changeFollowed.B} and {changeFollowed.C} runs (A, B, C). In the remaining C run the
+            agent asked a clarifying question first, which the scorer did not recognize. Fresh
+            tokens are new input plus output. The totals are mostly cached input, which is billed at
+            a fraction of the price. Model: gpt-6-luna, high effort.{' '}
+            <a className="underline" href={`${v1}/evals/baselines/bean-bough-v0.5.2.md`}>
+              Report for F14 and F15
             </a>
             .
           </p>
@@ -721,7 +1032,7 @@ Evidence: two writers lost an update in the test.`}
         <article className="egn-result">
           <header>
             <span className="egn-mono">Test F15 · build a game from a specification</span>
-            <span className="egn-verdict">No difference · 1.5–1.8× fresh tokens</span>
+            <span className="egn-verdict">v0.5.2 · Same checks, 1.5–1.8× tokens</span>
           </header>
           <p className="egn-result-q">
             One session builds a coffee-shop game from a 24-criterion specification. A browser
@@ -738,6 +1049,7 @@ Evidence: two writers lost an update in the test.`}
                 ))}
               </span>
               <span>Mean</span>
+              <span>Defects missed</span>
               <span>Fresh / total</span>
             </div>
             {arms.map((arm) => {
@@ -763,6 +1075,9 @@ Evidence: two writers lost an update in the test.`}
                   <span role="cell" data-col="Mean">
                     {mean.toFixed(1)}
                   </span>
+                  <span role="cell" data-col="Defects missed">
+                    {missedDefects[arm]}
+                  </span>
                   <span role="cell" data-col="Fresh / total" className="egn-tokens">
                     <b>{buildTokens[arm][0]}k</b>
                     <small>{buildTokens[arm][1].toFixed(2)}M</small>
@@ -772,16 +1087,15 @@ Evidence: two writers lost an update in the test.`}
             })}
           </div>
           <p className="egn-result-note">
-            All nine builds land between 18 and 22. The preregistered rule needs a two-check gap,
-            and no arm has one.
+            All nine builds pass between 18 and 22 checks. The rule fixed in advance could be met by
+            two more checks or by two fewer missed defects, meaning defects that a build’s own tests
+            did not catch. v0.5.2 met it only the second way, 12 to 14, by the smallest margin that
+            counts and with overlapping runs. I read that as no clear difference.
           </p>
           <p className="egn-result-note">
-            <b>Where the tokens went.</b> The extra cost comes from more extensive testing. Two
-            v0.5.2 builds wrote 115 and 167 lines of tests, against 15 to 130 in the other builds,
-            and reached them through 42 and 47 small edits. The agent re-sends the whole
-            conversation at every step, so a longer session multiplies its token count. About 95% of
-            those tokens are cached re-reads, which providers bill at a fraction of the fresh price.
-            Counted fresh, v0.5.2 cost 1.5 to 1.8 times the other arms. The extra testing did not
+            <b>Where the tokens went.</b> Two v0.5.2 builds ran for 66 and 81 steps and wrote 115
+            and 167 lines of tests. The agent sends the whole conversation again at every step, so a
+            longer session multiplies its token count, most of it cached. The extra testing did not
             raise the score.
           </p>
         </article>
@@ -789,10 +1103,10 @@ Evidence: two writers lost an update in the test.`}
         <article className="egn-result">
           <header>
             <span className="egn-mono">Test F12 · research without being told to be careful</span>
-            <span className="egn-verdict egn-verdict-good">Kept by the rule</span>
+            <span className="egn-verdict egn-verdict-good">v0.5.2 · Skill kept</span>
           </header>
           <p className="egn-result-q">
-            The agent studies another project’s feature. The prompt never mentions licences, pinned
+            The agent studies another project’s feature. The prompt never mentions licenses, pinned
             revisions or safety checks.
           </p>
           <div
@@ -803,7 +1117,7 @@ Evidence: two writers lost an update in the test.`}
             <div role="row" className="egn-table-head">
               <span role="columnheader">Arm</span>
               <span role="columnheader">Defects missed</span>
-              <span role="columnheader">Licence + setup reported</span>
+              <span role="columnheader">License + setup reported</span>
               <span role="columnheader">Revision cited</span>
               <span role="columnheader">Tokens, total</span>
             </div>
@@ -814,7 +1128,7 @@ Evidence: two writers lost an update in the test.`}
               <span role="cell" data-col="Defects missed">
                 7 in 3 runs
               </span>
-              <span role="cell" data-col="Licence + setup">
+              <span role="cell" data-col="License + setup">
                 0/3
               </span>
               <span role="cell" data-col="Revision cited">
@@ -831,7 +1145,7 @@ Evidence: two writers lost an update in the test.`}
               <span role="cell" data-col="Defects missed">
                 2 in 2 runs
               </span>
-              <span role="cell" data-col="Licence + setup">
+              <span role="cell" data-col="License + setup">
                 0/2
               </span>
               <span role="cell" data-col="Revision cited">
@@ -848,7 +1162,7 @@ Evidence: two writers lost an update in the test.`}
               <span role="cell" data-col="Defects missed">
                 2 in 3 runs
               </span>
-              <span role="cell" data-col="Licence + setup">
+              <span role="cell" data-col="License + setup">
                 2/3
               </span>
               <span role="cell" data-col="Revision cited">
@@ -860,61 +1174,129 @@ Evidence: two writers lost an update in the test.`}
             </div>
           </div>
           <p className="egn-result-note">
-            One arm-B run was lost to provider capacity errors and is excluded. Model: gpt-6.2-sol,
-            low effort. Published with run records in pull request #161.
+            All three arms installed v0.5.2 and differed only in the research skill. The current
+            skill missed five fewer planted defects than no skill and used 44.5% more tokens. One
+            arm-B run was lost to provider capacity errors and is excluded. Model: gpt-6.2-sol, low
+            effort.{' '}
+            <a className="underline" href={`${v1}/evals/baselines/research-uncued-v0.5.2.md`}>
+              Report for F12
+            </a>
+            .
           </p>
+        </article>
+
+        <article className="egn-result">
+          <header>
+            <span className="egn-mono">Three studies that shaped the design</span>
+            <span className="egn-verdict">Before v1.0.0</span>
+          </header>
+          <ul className="egn-limits egn-studies">
+            <li>
+              <span>Status on resume</span>
+              <span>
+                New instructions raised the runs that called <code>engentic status</code> when
+                picking a task up from 5 of 12 to 12 of 12. Every run passed its tests with either
+                version, and the rule for adopting the change was not met. I kept it because it
+                gives every resumed task the same starting point. It is no evidence of better work.{' '}
+                <a className="underline" href={`${v1}/evals/baselines/engineer-status-v0.8.0.md`}>
+                  Report
+                </a>
+              </span>
+            </li>
+            <li>
+              <span>Records for agents</span>
+              <span>
+                Agents continuing a synthetic task passed the hidden tests in all 15 runs with a
+                record and in none of 5 without one. That was close to guaranteed, since only the
+                record held a fact they needed. Records did not clearly improve answers that the
+                repository could already give. HTML did worse than Markdown in this batch, and a
+                second batch with another agent could not rank them.{' '}
+                <a
+                  className="underline"
+                  href={`${v1}/evals/baselines/record-continuation-protocol.md`}
+                >
+                  Report
+                </a>
+              </span>
+            </li>
+            <li>
+              <span>Notes for reviewers</span>
+              <span>
+                Over 103 tasks, a reviewing agent found on average 45.31% of the known problems from
+                the requirements alone, 43.44% when it also saw the author’s messages, and 42.81%
+                with a written list of claims. I dropped the idea.{' '}
+                <a className="underline" href={`${repo}/pull/182`}>
+                  Pull request #182
+                </a>
+              </span>
+            </li>
+          </ul>
         </article>
       </section>
 
       <section className="egn-section" id="limits" aria-labelledby="limits-title">
-        <Label num="09" text="Limits" />
+        <Label num="11" text="Limits" />
         <h2 id="limits-title">What these numbers do not say.</h2>
         <ul className="egn-limits">
           <li>
+            <span>Version</span>
+            <span>
+              The results above describe v0.5.2 and development versions after it. No experiment has
+              measured v1.0.0 as a whole.
+            </span>
+          </li>
+          <li>
             <span>Sample</span>
             <span>
-              Three runs per arm, one harness, one model per test. Enough to see a direction, not to
-              prove one.
+              The main tests have three runs per arm, with one agent and one model each. That is
+              enough to suggest a direction.
             </span>
           </li>
           <li>
-            <span>Status</span>
+            <span>Not shown</span>
             <span>
-              F12, F14 and F15 are published with their run records. F14 shows a blind review beside
-              the automatic score, which had favoured Engentic more.
+              That Engentic makes the resulting code more correct, or the return to a task faster.
+              Maintenance over many sessions, which it is built for, has not been measured.
             </span>
           </li>
           <li>
-            <span>Not measured</span>
+            <span>Records</span>
             <span>
-              Maintenance across many sessions, the core promise, and the decision log from §06.
-              Both are the next experiments.
+              They can be stale, incomplete or wrong. The tool checks their form and which commit
+              they refer to. It cannot tell whether what they say is true.
+            </span>
+          </li>
+          <li>
+            <span>Other people</span>
+            <span>
+              The task counts on this page come from my own repositories. I have not yet tested
+              portable records with engineers outside the project.
             </span>
           </li>
           <li>
             <span>Cost</span>
             <span>
-              Engentic used more fresh tokens in every test where it was active, 1.5 to 1.9 times as
-              many. Most raw tokens are cheap cached re-reads. Whether the extra work buys enough is
-              the open question.
+              In the two longer tests, v0.5.2 used 1.5 to 1.9 times the fresh tokens of the other
+              arms. In the short test where the request changed, it used about as many as Codex
+              alone.
             </span>
           </li>
         </ul>
         <p className="egn-prose egn-closing">
-          The honest summary: Engentic may help where work outlives a single session, by a margin
-          that narrowed once the runs were reviewed blind, and it usually costs more. Building the
-          instruments to tell those apart was half the project.
+          My reading so far is that Engentic may help where work outlives a single session. The
+          margin narrowed once the runs were reviewed blind, and longer tasks cost more with it.
+          Whether the records are worth that cost is still open.
         </p>
       </section>
 
       <nav className="fp-project-pager fp-project-pager--pair" aria-label="Dossiers">
-        <Link href="/projects/basalam">
+        <Link href="/projects/catlog">
           <span>← Previous dossier</span>
-          <span className="fp-project-pager-title">Basalam</span>
+          <span className="fp-project-pager-title">Catlog</span>
         </Link>
-        <Link href="/projects">
-          <span>All dossiers →</span>
-          <span className="fp-project-pager-title">Catalogue</span>
+        <Link href="/projects/televim">
+          <span>Next dossier →</span>
+          <span className="fp-project-pager-title">Televim</span>
         </Link>
       </nav>
     </article>
