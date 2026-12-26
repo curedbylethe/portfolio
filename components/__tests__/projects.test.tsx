@@ -26,6 +26,19 @@ it('features Soorin above the existing independent dossiers', () => {
   }
 })
 
+it('numbers the independent dossiers in the order they are listed', () => {
+  expect(projectsData.map((project) => project.title)).toEqual([
+    'Catlog',
+    'Engentic',
+    'Televim',
+    'Basalam',
+  ])
+  projectsData.forEach((project, index) => {
+    expect(project.eyebrow).toContain(`Dossier 0${index + 1} `)
+    expect(project.image.caption).toContain(`Plate ${index + 1} `)
+  })
+})
+
 it('links all six Soorin sections from the grouped dossier contents', () => {
   render(<Soorin />)
   const contents = screen.getByRole('navigation', { name: 'Dossier contents' })
@@ -53,5 +66,7 @@ it('links every Engentic section from its three sheets', () => {
   for (const link of within(contents).getAllByRole('link')) {
     const section = document.getElementById(link.getAttribute('href')?.slice(1) ?? '')
     expect(section?.tagName).toBe('SECTION')
+    const number = link.textContent?.match(/\d\d$/)?.[0]
+    expect(section?.textContent).toMatch(new RegExp(`^§ ${number}`))
   }
 })

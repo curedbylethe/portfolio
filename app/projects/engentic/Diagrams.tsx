@@ -1,4 +1,4 @@
-// Static figures for the Engentic dossier. Every label is a real field or command Engentic writes or runs.
+// Static figures for the Engentic dossier. Commands, fields and file names match v1.0.0.
 
 const ring = [
   { name: 'Issue', code: '#N', note: 'symptom + reason' },
@@ -40,7 +40,7 @@ export function RecordGraph() {
     <figure className="egn-figure egn-graph">
       <div className="egn-figure-head">
         <span>Fig. 01 / The record</span>
-        <span>7 artefacts · 1 log</span>
+        <span>7 artifacts · 1 log</span>
       </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -52,7 +52,8 @@ export function RecordGraph() {
         <desc id="egn-graph-desc">
           An issue links to research, research to a plan, the plan to commits, commits to a pull
           request, the pull request to a review, the review to follow-up issues, and those back to
-          new issues. A decision log in the centre is read first and appended last by every step.
+          new issues. A decision log in the center holds the choices made along the way and the task
+          each one belongs to.
         </desc>
         <ellipse cx={CX} cy={CY} rx={RX} ry={RY} className="egn-orbit" />
         <ellipse
@@ -69,7 +70,7 @@ export function RecordGraph() {
           const q = points[(i + 1) % points.length]
           const mx = (p.x + q.x) / 2
           const my = (p.y + q.y) / 2
-          // Push the label outward from the centre so it clears the spokes.
+          // Push the label outward from the center so it clears the spokes.
           const k = 1.12
           return (
             <g key={`e${i}`}>
@@ -95,7 +96,7 @@ export function RecordGraph() {
             D-1 … D-n · append-only
           </text>
           <text x={CX} y={CY + 26} className="egn-hub-code" textAnchor="middle">
-            read first · appended last
+            each entry names its task
           </text>
         </g>
         {points.map((p, i) => (
@@ -126,9 +127,9 @@ export function RecordGraph() {
         ))}
       </ol>
       <figcaption>
-        Each artefact names the one before it, so the trail walks both ways: from a line of code to
-        the decision behind it, or from an issue to everything it caused. Labels are the actual
-        fields Engentic writes.
+        Red labels are the fields, files or habits that connect one step to the next. The issue,
+        pull request and follow-ups live on GitHub or Gitea. The plan, research, decisions and
+        reviews are Markdown files in a folder outside the repository.
       </figcaption>
     </figure>
   )
@@ -139,7 +140,7 @@ const layers = [
     id: 'L1',
     name: 'Agent instructions',
     where: 'contracts/ · skills/ · rules/',
-    role: 'Shared contracts define the lifecycle; 13 skills only sequence it.',
+    role: 'Shared contracts define the workflow. Each skill covers one step of it.',
     force: 'Read by the model',
     level: 1,
   },
@@ -147,25 +148,17 @@ const layers = [
     id: 'L2',
     name: 'Deterministic CLI',
     where: 'cmd/engentic · internal/',
-    role: 'One Go binary: validate, init, audit, session, review dispatch, repo-map.',
-    force: 'Same input, same verdict',
+    role: 'One Go binary checks plans and decisions, reports status and writes records.',
+    force: 'Same input, same answer',
     level: 4,
   },
   {
     id: 'L3',
     name: 'Installer + adapters',
     where: 'internal/install · adapters/',
-    role: 'Seven coding agents. Dry run by default, SHA-256 backups, newest-first rollback.',
-    force: 'Owns only its own files',
+    role: 'Installs into seven coding agents. Dry run by default, private backups, rollback.',
+    force: 'Changes only what it owns',
     level: 3,
-  },
-  {
-    id: 'L4',
-    name: 'Guardrail hooks',
-    where: 'hooks/ · optional',
-    role: 'Pre-tool hooks stop accidental irreversible commands.',
-    force: 'Speedbump, not a boundary',
-    level: 2,
   },
 ]
 
@@ -196,23 +189,33 @@ export function Layers() {
           </li>
         ))}
       </ol>
+      <div className="egn-outside">
+        <span className="egn-mono">Outside Engentic</span>
+        <p>
+          <b>Stopping a dangerous command or an unreviewed merge.</b> That takes the agent’s own
+          permissions, an operating-system sandbox, branch protection and CI. Engentic documents how
+          to set them up and enforces none of them.
+        </p>
+      </div>
       <figcaption>
-        Instructions persuade; the binary decides. Anything that must hold every time moves down a
-        layer into code that a test can pin.
+        A model can misread or skip an instruction, so anything that must hold every time belongs in
+        the binary, where a test can pin it. Until v0.8.0 there was a fourth layer, a hook that
+        tried to catch dangerous commands. Decision E-03 explains why I removed it.
       </figcaption>
     </figure>
   )
 }
 
 const stations = [
-  ['Intake', '/file-issue', 'Symptom, reason, user story, priority.'],
-  ['Research', '/research-feature', 'Only on real uncertainty. Pinned to a revision.'],
-  ['Plan', '/plan-from-issue', 'Stages, gaps and open questions as files.'],
-  ['Check', 'validate check-plan', 'Deterministic. A broken plan stops here.'],
-  ['Build', '/implement-from-plan', 'Waves of stages. One commit per change, gate green.'],
-  ['Review', '/review-plan', 'Fresh context. At most two fix rounds.'],
-  ['Merge', 'a person', 'Never automated.'],
+  ['Intake', 'engentic-issue', 'Symptom, reason, acceptance criteria.', 'instruction'],
+  ['Research', 'engentic-research', 'Sources pinned to a revision.', 'instruction'],
+  ['Plan', 'engentic-plan', 'Stages, gaps and open questions as files.', 'instruction'],
+  ['Check', 'validate check-plan', 'A malformed plan stops here.', 'code'],
+  ['Build', 'engentic-implement', 'One commit per coherent change.', 'instruction'],
+  ['Review', 'engentic-review', 'A fresh context reads one exact commit.', 'instruction'],
+  ['Merge', 'a person', 'No skill is allowed to do it.', 'person'],
 ] as const
+const heldBy = { instruction: 'By instruction', code: 'By code', person: 'By a person' }
 
 export function Lifecycle() {
   return (
@@ -222,29 +225,103 @@ export function Lifecycle() {
         <span>Entry: “Engineer #N”</span>
       </div>
       <ol className="egn-sequence">
-        {stations.map(([name, cmd, note], i) => (
+        {stations.map(([name, cmd, note, by], i) => (
           <li key={name} className={i === 1 ? 'is-optional' : i === 6 ? 'is-human' : undefined}>
             <span className="egn-mono">T+{String(i).padStart(2, '0')}</span>
+            <b>{name}</b>
+            <code>{cmd}</code>
+            <p>{note}</p>
+            <span className={`egn-by is-${by}`}>{heldBy[by]}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="egn-sequence-lanes">
+        <p>
+          <span className="egn-tag">Fast lane</span> <code>engentic-patch</code> takes small,
+          bounded work with one scope note and one pull request. If the scope grows, the task moves
+          to <b>Plan</b>.
+        </p>
+        <p>
+          <span className="egn-tag egn-tag-signal">Ask first</span> A new dependency, an outside
+          service, a license or security obligation, or an irreversible action needs a person’s
+          approval. Reversible choices go ahead and are logged.
+        </p>
+      </div>
+      <figcaption>
+        Most of this sequence is instruction, and an agent can fail to follow it. The review runs
+        before the pull request when the agent can start a fresh context. When it cannot, the pull
+        request says that it still awaits review. The rule against merging is also an instruction,
+        so protect the branch as well.
+      </figcaption>
+    </figure>
+  )
+}
+
+const chain = [
+  ['Task files', 'README · STAGE-* · DECISIONS', 'Markdown beside the plan. The source.'],
+  ['Status', 'engentic status', 'Compares the files with the checkout.'],
+  ['Review', 'REVIEW-<sha>.md', 'Findings about one exact commit.'],
+  ['Record', 'engentic record', 'One private page made from the files.'],
+  ['Share', 'the author', 'Reads all of it, then decides.'],
+] as const
+
+export function RecordChain() {
+  return (
+    <figure className="egn-figure">
+      <div className="egn-figure-head">
+        <span>Fig. 04 / From files to a page</span>
+        <span>Offline until the last step</span>
+      </div>
+      <ol className="egn-sequence egn-sequence-chain">
+        {chain.map(([name, cmd, note], i) => (
+          <li key={name} className={i === 4 ? 'is-human' : undefined}>
+            <span className="egn-mono">{String(i + 1).padStart(2, '0')}</span>
             <b>{name}</b>
             <code>{cmd}</code>
             <p>{note}</p>
           </li>
         ))}
       </ol>
-      <div className="egn-sequence-lanes">
-        <p>
-          <span className="egn-tag">Fast lane</span> <code>/quick-task</code> takes work whose files
-          can all be named before editing: one scope note, one pass, one pull request. If scope
-          grows, it escalates to <b>Plan</b>.
-        </p>
-        <p>
-          <span className="egn-tag egn-tag-signal">Hard stop</span> Security, migrations, public
-          contracts and irreversible actions stop and ask a person, whatever the plan says.
-        </p>
+    </figure>
+  )
+}
+
+// Blocking findings per review round of #239, from the published record.
+const rounds = [
+  ['a7207bf', 6],
+  ['0871c5b', 2],
+  ['ab57365', 1],
+  ['263f454', 7],
+  ['2261e37', 4],
+  ['fa41194', 1],
+  ['a50ad0b', 0],
+] as const
+
+export function ReviewRounds() {
+  return (
+    <figure className="egn-figure">
+      <div className="egn-figure-head">
+        <span>Blocking findings by review round</span>
+        <span>Issue #239 · December 25, 2026</span>
       </div>
+      <ol className="egn-rounds">
+        {rounds.map(([sha, n], i) => (
+          <li key={sha} className={i === 3 ? 'is-mine' : undefined}>
+            <span className="egn-rounds-bar">
+              <b>{n}</b>
+              <i style={{ height: `${n * 14}px` }} aria-hidden="true" />
+            </span>
+            <span className="egn-mono">
+              <span className="sr-only">Round </span>
+              {i + 1}
+            </span>
+            <code>{sha}</code>
+          </li>
+        ))}
+      </ol>
       <figcaption>
-        One sentence starts the whole sequence. Each station leaves a file that the next one reads,
-        so a later session can resume at the right station.
+        Round 4 first reported no blocking findings. The seven shown are the ones I found by opening
+        the page.
       </figcaption>
     </figure>
   )
@@ -254,7 +331,7 @@ export function Arms() {
   return (
     <figure className="egn-figure">
       <div className="egn-figure-head">
-        <span>Fig. 04 / Test rig</span>
+        <span>Fig. 05 / Test rig</span>
         <span>Preregistered before spend</span>
       </div>
       <div className="egn-rig">
@@ -282,7 +359,7 @@ export function Arms() {
             runs sandboxed, offline.
           </p>
           <span className="egn-mono">Runs</span>
-          <p>3 per arm. The decision rule is written down before any money is spent.</p>
+          <p>Three per arm. The decision rule is written down before any money is spent.</p>
         </div>
       </div>
     </figure>

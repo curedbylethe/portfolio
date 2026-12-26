@@ -422,9 +422,9 @@ export default function CatlogPage() {
           <span>All dossiers</span>
           <span className="fp-project-pager-title">Catalogue</span>
         </Link>
-        <Link href="/projects/televim">
+        <Link href="/projects/engentic">
           <span>Next dossier</span>
-          <span className="fp-project-pager-title">Televim</span>
+          <span className="fp-project-pager-title">Engentic</span>
         </Link>
       </nav>
     </article>
