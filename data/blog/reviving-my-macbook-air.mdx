@@ -1,0 +1,253 @@
+---
+title: 'How I revived my six-year-old MacBook Air as a development machine'
+date: '2026-12-28'
+tags: ['Software engineering', 'Terminal', 'Developer tooling', 'Agentic coding']
+summary: 'I was going to replace my 8 GB MacBook Air. A trip to the vet changed those plans. Six years into owning it, I write code, review pull requests, run parallel coding agents and even browse the web inside a terminal workspace.'
+authors: ['default']
+draft: false
+---
+
+I bought my M1 MacBook Air around December 2020, with 8 GB of memory. For years that was plenty. It stopped being plenty while I was working on [Catlog](https://curedbylethe.github.io/portfolio/projects/catlog), a music diary and synchronized radio service built as a Telegram Mini App. The repository held a Fastify API, a BullMQ worker and a Next.js server, and as I remember it, my entire development environment would reach around 12 GB of memory at times, more than the laptop physically has. Running parallel coding agents on top of that became unbearable. Sometimes a single one did.
+
+The obvious fix was a new computer, and I'd planned to buy one as a birthday gift to myself. On the day I was going to get it, I noticed that my cat Achilles, who has a history of urinary blockage, couldn't pee. A good chunk of the laptop budget went to the vet. He's fine now, which is the part that actually matters. The MacBook would have to last a little longer.
+
+<figure>
+  <Image
+    src="/static/images/reviving-my-macbook-air/achilles.webp"
+    alt="Achilles, an orange and white cat wrapped in a patterned blanket, looking rather miserable."
+    width={1280}
+    height={960}
+    sizes="(max-width: 640px) 100vw, 576px"
+    className="mx-auto w-full max-w-xl"
+  />
+  <figcaption className="text-center text-[var(--text-muted)]">
+    Achilles, my hardware procurement officer.
+  </figcaption>
+</figure>
+
+It started as an attempt to use less memory. It ended with my editor, browser, code review and coding agents all living in one window, a few patches to somebody else's review tool, and a small macOS app I had to build myself.
+
+<TOCInline toc={props.toc} toHeading={3} asDisclosure collapse />
+
+## Leaving Zed for Helix
+
+I was still using Zed in October 2026, when I submitted a [language extension pull request](https://github.com/zed-industries/extensions/pull/8113) for it. It has a reputation for speed, so it was an odd one to drop. But I remember it regularly sitting at 2 to 3 GB of memory, and on this laptop it was competing with containers, a browser and coding agents for the same 8.
+
+I also needed less from an editor than I used to. With agents writing most first drafts, I was spending less time reading whole repositories and more time reviewing diffs, jotting short notes and making narrow edits. Helix covers that. It also replaced Typora and the other Markdown editors I used to leave open.
+
+The learning curve wasn't steep. I was already using Zed in Vim mode, so modal editing was familiar. Helix flips the order, so you select first and then act, and that took a little rewiring.
+
+What made it practical for real work was keeping proper language servers behind it. I have them set up for TypeScript, Go, Rust, Python and C++, plus a few for Markdown. A single TSX file gets five, with the secondary ones limited to the features they add:
+
+```toml
+[[language]]
+name = "tsx"
+language-servers = [
+  "vtsls",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+  { name = "tailwindcss-ls", only-features = ["completion", "hover"] },
+  { name = "emmet-lsp", only-features = ["completion"] },
+  { name = "scls", only-features = ["completion"] }
+]
+```
+
+`vtsls` does the TypeScript work (navigation, completions, refactoring), `scls` supplies snippets, and Prettier formats on save (I've left those lines out).
+
+I gave up mouse-first panels and extensions that configure themselves. For reviewing diffs and making short edits I stopped missing them quickly. Someone who lives in a visual debugger, or spends the day finding their way around unfamiliar repositories, would feel the loss much more.
+
+## Replacing the rest of the workshop
+
+I'd never really used desktop apps for coding agents. I always ran them in the terminal, so there was a terminal window open all day anyway. If I already needed that, why not cut down on everything else? I hate clutter, and a Dock full of open apps annoyed me.
+
+I started in Kitty, with its built-in splits. `lazygit` took over staging hunks and juggling branches. [Oyo](https://github.com/ahkohd/oyo) covered code review, local and pull requests both. And `yazi` replaced my habit of accumulating Finder windows across a working session. When I need a file manager now, I open `yazi`, do the thing and quit. It's fast enough that there's no reason to keep one parked open in the background.
+
+A small folder of Zsh functions ties these together. None of them are clever, which is probably why they lasted. This one finds a file and opens it in Helix:
+
+```zsh
+function fe() {
+  local file
+  IFS= read -r -d '' file < <(
+    fd --type f --hidden --exclude .git --print0 |
+      fzf --read0 --print0 --preview 'bat --color=always --style=numbers --line-range=:200 -- {}'
+  ) || return 0
+  hx -- "$file"
+}
+```
+
+Another opens a companion tool in a split beside whatever I'm doing, and works out for itself which terminal it's running in. A third, `how`, sends a one-off question to Codex in a read-only sandbox, so I can check a bit of syntax without starting a proper agent session.
+
+An ordinary ten-minute change is pretty boring. I jump into a repository, run `fe` to open a component, split open `lazygit` to stage hunks, ask `how` about whatever I've forgotten, and open Oyo if the diff deserves inline comments before it goes back to an agent.
+
+That left containers. To avoid Docker Desktop I tried [Kiri](https://github.com/libracoder/kiri), a Docker-compatible runtime written in Rust on Apple's `Virtualization.framework`. It handles my local work well enough, though I still treat it as experimental.
+
+## Then the browser moved in
+
+By then the shell, editor and Git all lived in Kitty, and browsing lived in Brave. I'd picked Brave partly for its reputation for being light on resources. Individual tabs still ate a noticeable share of memory, and every web task meant bouncing between terminal splits and browser windows.
+
+In late November I forked [Lilo](https://github.com/Alexays/Lilo), a WebKit browser with terminal tabs, looking for a tighter fit. In early December I found [cmux](https://github.com/manaflow-ai/cmux), and that changed how I organized the whole desktop.
+
+`cmux` puts real graphical browser panes next to Ghostty-backed terminal splits. (Text-mode browsers are a different thing. I keep one, `cha`, for quick doc lookups.) A sidebar lists each workspace with its Git branch, pull-request status and listening ports, and tells me when a background agent is waiting on me. The classic app is native Swift and uses `WKWebView`, the system's WebKit, with a scriptable API ported from [agent-browser](https://github.com/vercel-labs/agent-browser). My daily driver is `cmux NIGHTLY`, which embeds Chromium instead.
+
+I keep a workspace for each project or task, with its browser panes beside its terminals. At first that meant a local Next.js server open next to the code and the docs. Then GitHub moved in, then articles, then random searches, until all of my browsing was happening there. For a while I still had to step out to another browser for macOS passkeys. A nightly update fixed that a few days before I wrote this, and I haven't needed one since.
+
+It changed what I do with things worth keeping, too. Instead of leaving a tab open so I won't forget it, I run `note` in the pane next door, which appends a timestamped bullet to a Markdown inbox without opening an editor. With no text, it opens the inbox in Helix. If I want the page itself, `webdrop` turns it into a self-contained HTML file I can drag wherever I want to keep it.
+
+`cmux` also seems better than Brave was at putting inactive tabs to sleep. That's an impression, not a benchmark, and both are Chromium underneath.
+
+The nightly has rough edges. Updates occasionally break things, and dragging files into its panes is still an open issue ([#22220](https://github.com/manaflow-ai/cmux/issues/22220), [#87045](https://github.com/manaflow-ai/cmux/issues/87045)). The classic build had no Chrome extensions and [an open issue with Apple's Autofill](https://github.com/manaflow-ai/cmux/issues/2154), which I haven't retested in the nightly beyond passkeys.
+
+I miss nothing about standalone browsers. When some feature or extension isn't there, I look for a small open-source tool that does the job and probably wrap a Zsh function around it. Somewhere in there I stopped arranging my computer around apps and started arranging it around whatever I was working on.
+
+## Four coding agents on 8 GB
+
+Recently I asked Claude Code to implement four issues in [Authentic](https://github.com/curedbylethe/authentic), my writing-workflow repository ([#2](https://github.com/curedbylethe/authentic/issues/2), [#3](https://github.com/curedbylethe/authentic/issues/3), [#4](https://github.com/curedbylethe/authentic/issues/4) and [#5](https://github.com/curedbylethe/authentic/issues/5)), by handing each one to its own Codex session. It opened a new `cmux` workspace, and there they were, four agents in a grid, all working at once. I could look in on any of them, or leave them to it and go read something in another pane.
+
+Each session ended in a pull request ([#8](https://github.com/curedbylethe/authentic/pull/8), [#9](https://github.com/curedbylethe/authentic/pull/9), [#10](https://github.com/curedbylethe/authentic/pull/10) and [#11](https://github.com/curedbylethe/authentic/pull/11)). Claude reviewed the results and integrated them in [#12](https://github.com/curedbylethe/authentic/pull/12).
+
+<figure>
+  {
+    <a
+      href={`${process.env.BASE_PATH || ''}/static/images/reviving-my-macbook-air/cmux-nashkan.webp`}
+      title="View full size"
+      className="not-prose"
+    >
+      <Image
+        src="/static/images/reviving-my-macbook-air/cmux-nashkan.webp"
+        alt="A cmux workspace on a MacBook Air. On the left, Claude Code reports test results and delegates a documentation change. On the right, two stacked Codex sessions show one agent implementing the change and another reporting a successful review. Tabs for two additional sessions are visible."
+        width={2962}
+        height={2040}
+        unoptimized
+        className="w-full"
+      />
+    </a>
+  }
+  {
+    <figcaption className="text-[var(--text-muted)]">
+      A similar session while working on{' '}
+      <a href="https://github.com/curedbylethe/nashkan">Nashkan</a>. Claude Code coordinating four
+      Codex sessions across separate Git worktrees. Same MacBook Air.
+    </figcaption>
+  }
+</figure>
+
+That sounds absurd for a 2020 laptop with 8 GB of memory until you remember that the models run on somebody else's servers. My Air only pays for the terminal clients (Codex, Claude Code and OpenCode, in my case), the Git worktrees and whatever the agents run locally: language servers, linters, builds and tests. That's still plenty.
+
+It also helps that nothing important lives inside a session. [Engentic](https://curedbylethe.github.io/portfolio/projects/engentic/), my workflow for coding agents, leaves plans, decisions and review reports behind as Markdown files, which I've [written about before](https://curedbylethe.github.io/portfolio/blog/coding-agent-handoffs). A fresh session can read those and review a pull request, so the one that wrote the code can be closed.
+
+The one desktop AI app I still keep open is ChatGPT, for research, notes and scheduling.
+
+## The code review tool that made me review its code
+
+Without a graphical IDE I needed somewhere to review diffs properly, and I didn't want to push every local branch to GitHub just to comment on it. Oyo filled that spot. It runs in the terminal and keeps its inline comments in a local SQLite database.
+
+The first time it bit me was simple enough. I wrote review comments in Oyo, asked an agent to fix them and watched it commit the changes. When I went back to check my comments, they were gone.
+
+They hadn't been deleted. After digging around, I found them still sitting in SQLite, recoverable once I passed the review target explicitly. The agent's commit had moved `HEAD`, and the lookup had moved with it. So I wrote a handful of helpers that record the exact review target and starting `HEAD` in each worktree, and warn me if `HEAD` has moved by the time I come back for the comments.
+
+Tracking that down turned up an inconsistency in Oyo itself. `oy review comment -t <reviewKey>` accepted a saved review key, while `oy review status -t <reviewKey>` failed on the same key with `Failed to get range changes`. I submitted [a pull request](https://github.com/ahkohd/oyo/pull/196) to send both through the same lookup, and it was merged the same day.
+
+On a separate look at Oyo's SQLite code I found real persistence bugs, including a failed comment write that reported success. I have no evidence that any of them caused my missing comments, but they needed fixing anyway. They became four other merged fixes, for [comment writes](https://github.com/ahkohd/oyo/pull/192), [abandoned reviews](https://github.com/ahkohd/oyo/pull/193), [reviewed-file state](https://github.com/ahkohd/oyo/pull/197) and [sync](https://github.com/ahkohd/oyo/pull/200), the last one building on [the maintainer's own work](https://github.com/ahkohd/oyo/pull/198). The locking and sync details deserve a post of their own.
+
+## When the terminal meets the desktop
+
+Living in a terminal is smooth until a file has to cross back into a graphical app. I kept wanting to drop a research report from somewhere deep inside `/tmp/` into a ChatGPT chat, or a generated Markdown file into a GitHub pull request. Copying the path only helps if the other side accepts a path, and plenty of upload targets want a file dragged onto them.
+
+In early December I forked [`clip-scylf`](https://github.com/hnsol/clip-scylf), a macOS drag shelf fed from the clipboard, and rebuilt it as [Poros](https://github.com/curedbylethe/poros). I didn't want an app that watched my clipboard or needed Full Disk Access. (Detaching it from the original project on GitHub is also how I ended up writing [Hypomnema](https://curedbylethe.github.io/portfolio/blog/hypomnema), but that's another story.)
+
+The simple design is for the command line to send the app a path. macOS privacy controls make that awkward. In one test, a restricted process asked whether it could read files in `~/Desktop` and `~/Documents`, and `access()` said yes. Then `open()` failed with `EPERM`. Full Disk Access would get around that, but it could also create a worse problem: if the app opened whatever path it was sent without checking who was asking, a program that couldn't read a file itself could get Poros to read it instead.
+
+So `poros add` opens the file in the terminal, with the terminal's own permissions, and puts a read-only snapshot in a private temporary folder. That's an APFS clone where the filesystem allows it, and an ordinary copy, up to a size limit, where it doesn't. The app only hears about the snapshot. It shows up on a small floating shelf, and I drag it wherever it needs to go.
+
+<figure>
+  <Image
+    src="/static/images/reviving-my-macbook-air/poros-demo.gif"
+    alt="Screen recording of Poros. Three files are selected in Yazi and staged with a keyboard shortcut, a floating shelf opens listing them, and one is dragged from the shelf into an empty Finder window."
+    width={1120}
+    height={630}
+    unoptimized
+    className="w-full"
+  />
+  <figcaption className="text-[var(--text-muted)]">
+    Three files staged from Yazi, and one of them dragged off the shelf into Finder.
+  </figcaption>
+</figure>
+
+`webdrop`, from earlier, is mostly a pipe into that shelf:
+
+```zsh
+webdrop() {
+  setopt localoptions pipefail
+  single-file "${1:?Usage: webdrop URL [name]}" \
+    --browser-wait-delay=2000 --dump-content |
+    poros add --stdin --name "${2:-page}.html" &&
+    poros show
+}
+```
+
+You may not need any of this. Kitty added native drag-and-drop in [v0.47.0](https://github.com/kovidgoyal/kitty/releases/tag/v0.47.0) and [Yazi](https://github.com/sxyazi/yazi/issues/3968) supports it, so if you live in those two and only drag regular files, you're covered. [Ghostty](https://github.com/ghostty-org/ghostty/issues/12852), and therefore `cmux`, isn't there yet. And I'm often dragging something a command just printed, which was never a file to begin with.
+
+## Did any of this actually save memory?
+
+I measured the setup on 28 December 2026, after two and a half days of uptime, with my usual workspaces open (not the four-agent grid from earlier). The figures come from macOS's `footprint` tool. It counts the memory a process has written to and still holds, including whatever the system has since compressed or swapped to disk, so the total across a machine can exceed its physical RAM.
+
+| Process group (live session)                     | Processes |      Footprint |
+| ------------------------------------------------ | --------: | -------------: |
+| `cmux NIGHTLY` main app                          |         1 |        768 MiB |
+| `cmux NIGHTLY` Chromium helpers                  |        17 | 2,148&nbsp;MiB |
+| `cmux NIGHTLY` terminal, cloud and agent helpers |        30 |        675 MiB |
+| `ChatGPT.app` and its bundled helpers            |        24 | 1,870&nbsp;MiB |
+| `opencode` CLI                                   |         3 |        614 MiB |
+| `claude` CLI                                     |         3 |        287 MiB |
+| `codex` CLI                                      |         1 |        228 MiB |
+| `Poros.app`                                      |         1 |         31 MiB |
+
+Seventeen Chromium processes held 2.1 GiB, and `cmux` as a whole held 3.5 GiB. Putting browser tabs inside a terminal workspace didn't turn Chromium into a lightweight app. ChatGPT, the one desktop AI app I kept, held another 1.8 GiB.
+
+I also started some of the tools on their own, in real repositories, and measured them once they'd settled. These are fresh, idle processes, so they don't compare directly with the long-running ones above.
+
+| Tool, freshly started     |      Footprint | Breakdown                                                                        |
+| ------------------------- | -------------: | -------------------------------------------------------------------------------- |
+| `yazi`                    |          9 MiB |                                                                                  |
+| `lazygit`                 |         16 MiB |                                                                                  |
+| `hx`, no language servers |         16 MiB |                                                                                  |
+| `oy`, reviewing a diff    |         38 MiB | plus 19 MiB for a brief `gh` check                                               |
+| `opencode-native`, idle   |        100 MiB | 3 MiB client, 97 MiB backend                                                     |
+| `hx` on a Go project      |        545 MiB | `hx` 23; `gopls` 506 + 14; `scls` 3                                              |
+| `hx` on one TSX file      | 1,139&nbsp;MiB | `hx` 14; `vtsls` and `tsserver` 884; Tailwind 190; ESLint 28; Emmet 22; `scls` 2 |
+
+Helix takes 14 MiB to open a TSX file. The language servers I configured for it take 1.1 GiB. If I'd compared editors by the size of the editor, I'd have been off by a factor of about eighty.
+
+Neither table shows how long I keep things open. Zed, Brave, Typora, Docker and a pile of Finder windows used to coexist on this machine for most of the day. Now I open Yazi when I need a file, Helix when I need to edit something and Kiri when I need containers. Once I'm done, they're gone. That gigabyte of language servers goes too, when I quit Helix. Apart from `cmux`, whichever agents are running in it, ChatGPT and the little Poros shelf, hardly anything stays.
+
+I wish I'd taken the same measurements before I changed everything. I didn't, so I can't tell you how much memory I've saved. I also haven't put Catlog's containers back underneath four agents to see what happens. And the machine isn't exactly idling: 5.3 GiB of swap was in use when I took these numbers, though a single reading like that can't say whether it was struggling or had just put away things nobody was using.
+
+But yes, I'd call it revived. I can comfortably browse the web while several coding agents work in parallel, on the laptop I was planning to replace. That's most of what I wanted from the new one.
+
+## What I'd keep
+
+None of it was free. Configuring language servers, maintaining shell functions, chasing comments through Oyo's database and writing Poros all took hours I could have spent on product code. I don't regret it. Poros started as a workaround and I now use it every day.
+
+That leaves the obvious test for whether all of this is just Stockholm syndrome for 8 GB of RAM. If someone handed me a new MacBook with 64 GB tomorrow, what would go?
+
+Kiri, probably. It's a good tool, but it's still experimental, and I'd move back to Docker. I don't see myself changing anything else. I've gotten used to how fast everything moves, how short the Dock stays and how much work a handful of plain Zsh functions can carry inside one terminal workspace.
+
+---
+
+**How I measured.** All memory readings are from 28 December 2026. The Zed figure and the 12 GB Catlog figure are from memory. I used coding agents to help with repository research, measurement scripting, drafting and editorial review.
+
+<details>
+<summary>Tool versions, memory accounting and raw measurements</summary>
+
+**Hardware and versions.** `MacBookAir10,1`, 8-core Apple M1, 8 GB (8,192 MiB) unified memory, macOS 27.0.1 (26A434), up for 2 days and 12 hours. Helix 25.07.1, Kitty 0.51.1, `yazi` 26.9.1, `lazygit` 0.69.0, `oy` 0.1.73, `poros` 1.1.0, Kiri 0.3.2, classic `cmux` 0.65.2, `cmux NIGHTLY` 2.0.0-nightly.5207851683901, `codex` 0.180.0, `opencode` v2.6.4, `opencode-native` v0.1.0-preview.8. Public issues and pull requests were checked on the same day.
+
+**Why `footprint`.** Adding up RSS from `ps` counts shared frameworks once per process and leaves out memory that has been compressed or swapped. `/usr/bin/footprint` reports `phys_footprint`, which [XNU defines](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/kern/task.c) as a task's anonymous memory, compressed or not, plus non-volatile purgeable memory, IOKit mappings and page tables. Clean file-backed pages aren't included.
+
+**System state.** `memory_pressure -Q` reported 32%. The tool labels this "free", but on macOS it's the share of memory in [free, speculative, active and inactive pages](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/vm/vm_page.h), so it isn't the amount of unused RAM. In `vm_stat`, with 16 KiB pages: 153,291 wired (2.34 GiB) and 177,549 occupied by the compressor (2.71 GiB), holding 401,454 uncompressed pages (6.13 GiB). Swap: 5,462.88 MiB (5.33 GiB) of 6.00 GiB used.
+
+**Live session, in MiB.** `cmux NIGHTLY` main 768.4; 17 Chromium (CEF) helpers 2,147.5, of which 11 were renderers between 28.2 and 445.3; 30 `cmux-tui`, cloud-bridge and `acpmux` processes 674.8; the whole `cmux NIGHTLY` tree 3,590.7. `ChatGPT.app` group 1,870.5; `opencode` 614.0; `claude` 286.8; `codex` 228.4; `Poros.app` 30.8. `ChatGPT.app` and the `codex` CLI were doing different work, so those two rows aren't a comparison of clients.
+
+**Fresh starts, in MiB.** Each tool ran in a headless 120×40 PTY and was measured after a fixed wait: `yazi` 9.1 (3 s); `lazygit` 16.0 (3.5 s); `hx -c /dev/null` 16.2 (2.5 s); `oy` 37.6, or 56.6 with its `gh` check (3 s); `opencode-native` 100.4 (3.0 client, 97.5 backend, 4 s); `hx` with Go servers 544.8 (`hx` 22.5, `gopls` 505.7 + 13.9, `scls` 2.7, 6 s); `hx` with TSX servers 1,139.1 (`hx` 13.5, `vtsls`/`tsserver` 883.7, Tailwind 189.9, ESLint 27.9, Emmet 21.8, `scls` 2.3, 8 s). An earlier TSX run settled at 1,108.9, with `hx` at 12.6. `yazi`, `lazygit`, `oy` and the TSX runs used my portfolio repository, and the Go run used Hypomnema. Values are rounded independently, so parts may miss their totals by 1 MiB. The small differences between `hx` figures come from separate runs with different settings and waits.
+
+**Quitting Helix.** In a separate check on 29 December, closing Helix with that TSX file open ended all eight processes it had started, including the ones nested under `vtsls`.
+
+</details>
