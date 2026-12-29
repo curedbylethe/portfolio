@@ -41,7 +41,9 @@ export default function PostLayout({ content, next, prev, children }: LayoutProp
           )}
         </header>
         <div className="fp-article-content">
-          <div className="prose max-w-none">{children}</div>
+          <div data-article-body={content.slug} className="prose max-w-none">
+            {children}
+          </div>
           {(next || prev) && (
             <nav className="fp-post-pagination" aria-label="Post navigation">
               {prev?.path && <Link href={`/${prev.path}`}>{prev.title}</Link>}
