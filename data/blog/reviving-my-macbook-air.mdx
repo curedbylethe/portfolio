@@ -1,6 +1,7 @@
 ---
 title: 'How I revived my six-year-old MacBook Air as a development machine'
 date: '2026-12-28'
+lastmod: '2026-12-29'
 tags: ['Software engineering', 'Terminal', 'Developer tooling', 'Agentic coding']
 summary: 'I was going to replace my 8 GB MacBook Air. A trip to the vet changed those plans. Six years into owning it, I write code, review pull requests, run parallel coding agents and even browse the web inside a terminal workspace.'
 authors: ['default']
@@ -51,7 +52,7 @@ language-servers = [
 ]
 ```
 
-`vtsls` does the TypeScript work (navigation, completions, refactoring), `scls` supplies snippets, and Prettier formats on save (I've left those lines out).
+`vtsls` handles navigation, completions and refactoring. I'd also configured `scls` for snippets and Prettier to format on save. While [writing up my Helix setup for React and TypeScript](/blog/helix-react-typescript-setup/), I discovered that my Helix fork was supplying the snippets itself and a global `auto-format = false` was preventing Prettier from running on save.
 
 I gave up mouse-first panels and extensions that configure themselves. For reviewing diffs and making short edits I stopped missing them quickly. Someone who lives in a visual debugger, or spends the day finding their way around unfamiliar repositories, would feel the loss much more.
 

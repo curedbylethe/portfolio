@@ -1,0 +1,474 @@
+---
+title: 'How to Set Up Helix for React, TypeScript, ESLint and Tailwind CSS'
+date: '2026-12-29'
+tags: ['Helix', 'React', 'TypeScript', 'Developer tooling']
+summary: 'Set up Helix for React and TypeScript. Check TSX auto-imports, fix ESLint errors, format with Prettier on save and get Tailwind CSS completions.'
+authors: ['default']
+draft: false
+---
+
+Can I use Helix for everyday React work? Here's the test I used for this article. Type half a component name in a TSX file, accept the completion and deliberately pass it the wrong prop.
+
+With TypeScript 7.1.2, Helix imported the component, took me to its definition and told me on hover that `cents` was a number. It let `cents="1299"` go by without a word.
+
+I moved from Zed while [trying to get a few more years out of my 8 GB M1 MacBook Air](/blog/reviving-my-macbook-air/). Most of my frontend work is in React, TypeScript and Next.js. I use a fork of Helix. **Both downloads here are for upstream Helix 25.07.1**, which I tested separately on macOS.
+
+<TOCInline toc={props.toc} toHeading={3} asDisclosure collapse />
+
+## Quick start with a React project
+
+You need Helix itself first. I used the [macOS arm64 release archive](https://github.com/helix-editor/helix/releases/tag/25.07.1) with its matching runtime, Node 26.14.0 and npm 11.21.3. [Homebrew](https://formulae.brew.sh/formula/helix) also has `brew install helix`. On [Arch Linux](https://archlinux.org/packages/extra/x86_64/helix/), run `sudo pacman -S helix` and type `helix` wherever I've written `hx`. [The package uses the longer name](https://docs.helix-editor.com/package-managers.html#arch-linux-extra). I didn't run the Linux install. The TypeScript wrapper below requires Node 22.22.2 or newer.
+
+Then <a href={`${process.env.BASE_PATH || ''}/static/helix-react-minimal.toml`} download className="break-words">download the minimal languages.toml</a> or <a href={`${process.env.BASE_PATH || ''}/static/helix-react-extended.toml`} download className="break-words">get the extended file with ESLint and Tailwind</a>. The extended file needs the [extra packages below](#add-eslint-and-tailwind-css). Start with the minimal file if you're setting this up from scratch.
+
+### Already have a React project?
+
+Keep its package manager, TypeScript version, Prettier options and ESLint config. The servers don't have to go anywhere near its `package.json`. From the project root:
+
+1. Run `./node_modules/.bin/tsc --version`. This route worked for me with TypeScript 5.9 and 6.0. If you see 7, [read about the missing error](#why-helix-missed-a-typescript-7-error) and pick a server first.
+
+2. Install the servers in a folder of their own.
+
+   ```sh
+   npm install --prefix ~/.local/share/helix-lsp -E \
+     typescript-language-server@6.1.0 \
+     vscode-langservers-extracted@4.8.0 \
+     @tailwindcss/language-server@0.16.0
+   mkdir -p ~/.config/helix
+   ```
+
+3. Save the extended file as `~/.config/helix/languages.toml`, or merge it into the one you have. Drop the ESLint or Tailwind lines if the project doesn't use them. If it doesn't use Prettier, drop the `formatter` and `auto-format` lines too.
+
+4. See what Helix finds.
+
+   ```sh
+   PATH="$PWD/node_modules/.bin:$HOME/.local/share/helix-lsp/node_modules/.bin:$PATH" hx --health tsx
+   ```
+
+   Look for a tick next to `prettier` and a path inside the project. If Helix can't run Prettier, it formats with the TypeScript server and doesn't mention it. When the list looks right, replace `--health tsx` with the path to a component and open it.
+
+5. Pass a component the wrong kind of prop and wait for the error. Then type the first few letters of a component you haven't imported and accept the completion. A column of green ticks can't tell you whether either one works.
+
+The project's folder comes first in that PATH so that you get its Prettier. The wrapper finds the project's TypeScript by itself. I tried this on a copy of this portfolio, a Next.js 16 app, and got its own ESLint rule and Tailwind styles without adding a package to it. If something stays quiet, start with [the checks at the end](#when-hx---health-is-green-but-editing-still-fails).
+
+Everything here assumes a local `node_modules` directory.
+
+### Start with a project you can throw away
+
+The rest of this guide uses two small components in an empty folder. You don't need a running dev server. I'm pinning TypeScript 6 because I want the prop error to show up in this release of Helix. I'll get to TypeScript 7 shortly.
+
+```sh
+mkdir receipt
+cd receipt
+npm init -y
+npm install -E react@19.3.1
+npm install -D -E @types/react@19.3.4 typescript@6.0.3 \
+  typescript-language-server@6.1.0 prettier@3.10.3
+mkdir -p ~/.config/helix
+```
+
+Save this as `~/.config/helix/languages.toml`. It's the minimal download. If you already have one, merge the keys into the matching `[[language]]` entries. Keep your other languages and settings. You can also try it in `.helix/languages.toml` at the project root. Anything you've already set in `config.toml` still applies, including remapped keys.
+
+```toml
+[[language]]
+name = "tsx"
+language-servers = ["typescript-language-server"]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "jsx"
+language-servers = ["typescript-language-server"]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "typescript"
+language-servers = ["typescript-language-server"]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "javascript"
+language-servers = ["typescript-language-server"]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+```
+
+Create `tsconfig.json` in `receipt` so the two components belong to the same project. I've enabled JavaScript too.
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true
+  }
+}
+```
+
+Put `{"semi":false,"singleQuote":true}` in `.prettierrc`. That gives us an easy way to tell whether Prettier found it.
+
+From the project root, run:
+
+```sh
+PATH="$PWD/node_modules/.bin:$PATH" hx --health tsx
+```
+
+Look for `typescript-language-server` and `prettier` **inside this project**, plus a working Tree-sitter parser. The same check works with `typescript`, `javascript` and `jsx`. The PATH assignment lasts for one command. Use it again when you start the editor, and only in projects you trust.
+
+## Make Helix import a component
+
+Save this as `Price.tsx`:
+
+```tsx
+export function Price({ cents }: { cents: number }) {
+  return <span>{(cents / 100).toFixed(2)}</span>
+}
+```
+
+Next to it, create `Receipt.tsx`:
+
+```tsx
+export function Receipt() {
+  let total = 1299
+  return <div></div>
+}
+```
+
+```sh
+PATH="$PWD/node_modules/.bin:$PATH" hx Receipt.tsx
+```
+
+In normal mode, type `/<div>`, press Enter, then `a` to insert after the opening tag. Type `<Pric`. Give the server time to load the project. Press `Ctrl-x` if the menu doesn't open. Select `Price` with `Ctrl-n` and press Enter. Finish the tag with ` cents="1299" />`, press Escape and save with `:w`.
+
+Two things should happen. You should find `import { Price } from './Price'` at the top. Put the cursor on `cents` and you should see TypeScript error 2322, `Type 'string' is not assignable to type 'number'.` You might also see a complaint about the unused variable. Change the prop to `cents={total}` and you've fixed both. Searching selects the match, so `/"1299"`, Enter, `c` and `{total}` will do it. Save again.
+
+Try these [default Helix keys](https://docs.helix-editor.com/keymap.html) on the same two files. `Space r` means press Space, then r. `Ctrl-o` takes you back after a jump.
+
+| On the cursor         | Keys      | What to check                                                                                                                           |
+| --------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `Price` in the JSX    | `gd`      | Open the declaration in `Price.tsx`.                                                                                                    |
+| That declaration      | `gr`      | Find the import and the JSX use in `Receipt.tsx`.                                                                                       |
+| `cents`               | `Space k` | Read the prop type and any documentation.                                                                                               |
+| `Price`               | `Space r` | Replace the proposed name with `Amount`. Save both buffers with `:wa` and check the import and tag. Rename it back and run `:wa` again. |
+| A highlighted problem | `Space a` | Inspect available code actions. Some errors need a decision from you.                                                                   |
+
+For a quick JavaScript check, type `"paid".toU` in a `.js` file or inside braces in JSX. Look for `toUpperCase`. The same test works in TypeScript. My `Ctrl-Space` shortcut is a personal mapping. `Ctrl-x` works out of the box.
+
+To display inferred types, add this to `~/.config/helix/config.toml`, merging with the section if it exists:
+
+```toml
+[editor.lsp]
+display-inlay-hints = true
+```
+
+Save, quit with `:qa` and reopen the project with the same PATH. The little `: number` beside `total` is supplied by the server. It won't appear in your Git diff.
+
+## Which TypeScript server should I use?
+
+For this exercise I'd use **typescript-language-server with TypeScript 6**. [Upstream Helix already selects it](https://github.com/helix-editor/helix/blob/25.07.1/languages.toml) for all four file types. You still have to install the executable. I kept its name explicit in the downloads so you can see exactly what gets replaced when you change servers.
+
+I tried the same two components with three servers. All three completed `Price`, added the import, found references, navigated to the definition and renamed the symbol across files. The useful difference was the one I nearly missed.
+
+| Editor server                                                                                                     | TypeScript used | What happened with the string prop                               |
+| ----------------------------------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------- |
+| [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server) 6.1.0      | Workspace 6.0.3 | Helix showed 2322.                                               |
+| [vtsls](https://github.com/yioneko/vtsls) 0.3.0                                                                   | Workspace 6.0.3 | Helix showed 2322.                                               |
+| [Native TypeScript](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) via `tsc --lsp --stdio` | Workspace 7.1.2 | Hover worked. Helix missed 2322. The project compiler caught it. |
+
+I also deleted the import and pressed `Space a` on the unresolved `Price`. Both TypeScript 6 setups offered to add the import. The native server gave me no action there, even though accepting a completion had inserted that very import.
+
+The first two servers use `tsserver`. My own configuration uses `vtsls`, which wraps VS Code's TypeScript extension. It bundles TypeScript and can pick up the workspace SDK with `vtsls.autoUseWorkspaceTsdk = true`. That's useful if you want its VS Code settings, including suggestions that complete function calls. I didn't need a second server for any of the edits above.
+
+To try it, run `npm install -D -E @vtsls/language-server@0.3.0`. Put this definition at the top of either file and **replace** `"typescript-language-server"` with `"vtsls"` in the four arrays.
+
+```toml
+[language-server.vtsls]
+command = "vtsls"
+args = ["--stdio"]
+
+[language-server.vtsls.config]
+vtsls.autoUseWorkspaceTsdk = true
+typescript.inlayHints.variableTypes.enabled = true
+```
+
+### Why Helix missed a TypeScript 7 error
+
+The compiler had no trouble with it. `./node_modules/.bin/tsc --noEmit` reported TS2322 for the same file. The editor just never asked.
+
+The servers in the first two rows push errors to the editor as they find them. The native server in 7.1.2 announces _pull diagnostics_ when it starts, then waits for the editor to send a `textDocument/diagnostic` request. Helix 25.07.1 doesn't send one. [Support for it](https://github.com/helix-editor/helix/pull/11315) was merged two months after that release. In my log, the only file the server reported on unprompted was `tsconfig.json`, and it had nothing to say about that. Hover, imports and navigation all worked, so nothing on the screen looked wrong.
+
+I built Helix from [a master commit dated 30 November 2026](https://github.com/helix-editor/helix/commit/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4) and opened the same file with the same server settings. There was the string error. When I deleted the import again, `Space a` offered to put it back. As of 29 December 2026 that change isn't in a tagged release, and [first-class TypeScript 7 support](https://github.com/helix-editor/helix/issues/15134) is still an open issue.
+
+On stable Helix, I'd choose between two setups for a TypeScript 7 project.
+
+**Use `vtsls` and get the error in the editor.** [The configuration above](#which-typescript-server-should-i-use) showed 2322 in my 7.1.2 project. Version 7 [doesn't ship the old `lib/tsserver.js`](https://github.com/typescript-language-server/typescript-language-server/issues/1110), so `vtsls` 0.3.0 used the TypeScript 5.9.3 it carries with it. Your editor and your build are then checking with different versions. Let the project's `tsc` have the last word. On [the short route](#already-have-a-react-project), add `@vtsls/language-server@0.3.0` to the install command and carry on from step 2.
+
+**Use the native server and keep the compiler open.** Add this definition, substitute `"native"` in the four lists and launch Helix with the project-local PATH.
+
+```toml
+[language-server.native]
+command = "tsc"
+args = ["--lsp", "--stdio"]
+
+[language-server.native.config.typescript.inlayHints]
+variableTypes.enabled = true
+```
+
+Keep `./node_modules/.bin/tsc --noEmit --watch` running in another terminal and read the errors there. Repeat the bad prop test on your own versions before relying on the editor alone.
+
+I wouldn't leave `typescript-language-server` 6.1.0 in place. By itself it quit at startup. `hx --health` still gave it a green tick, and the reason only turned up in the log. Installed next to the ESLint server, as in the short route above, it found the TypeScript 4.9.5 that package depends on and carried on with that. The error showed up, courtesy of a compiler three major versions behind the project.
+
+To see which TypeScript the wrapper picked, launch with `PATH="$PWD/node_modules/.bin:$PATH" hx -v Receipt.tsx` and use `:log-open` to look for its SDK path. In my TypeScript 6 runs the log pointed into the project's `node_modules/typescript/lib`.
+
+There's a second dependency to check. The [typescript-eslint packages](https://typescript-eslint.io/users/dependency-versions/) I used below still need TypeScript below 6.1 installed as `typescript`. npm rejected the combination with 7.1.2. Keep an existing working lint setup, or follow their side-by-side instructions. Don't force the install.
+
+## Which server answers in a TSX file?
+
+If the colors look right but `gd` does nothing, you've already verified one part of the setup. Tree-sitter can parse and highlight JSX without knowing which file exports `Price`. Finding the export is the language server's job.
+
+Helix reads editor settings from `config.toml`. It merges its [built-in language settings](https://docs.helix-editor.com/languages.html) with your `languages.toml` and then the project's `.helix/languages.toml`. When you set `language-servers`, give it the whole list you want for that language. Setting it for `typescript` leaves `tsx` alone. Helix calls the latter `tsx` in TOML and tells the server it's opening a `typescriptreact` document.
+
+Here's what I let each tool do in the extended file.
+
+| Tool                          | Job in TSX                                                            |
+| ----------------------------- | --------------------------------------------------------------------- |
+| typescript-language-server    | Types, imports, completions, hover, navigation, refactoring and hints |
+| vscode-eslint-language-server | Lint diagnostics and code actions                                     |
+| tailwindcss-ls                | Class completions, CSS hover and diagnostics                          |
+| Prettier CLI                  | Format the buffer                                                     |
+
+`only-features` is an allowlist. `except-features = ["format"]` keeps the server's other features and excludes formatting. These filters control what Helix uses. The server still runs.
+
+Renaming and formatting go to the first eligible server in the list. Completions, diagnostics and code actions can come from several at once. That's how an unrelated TypeScript refactoring ended up above the ESLint fix I wanted. It's also a good way to get two copies of a type error if you attach both TypeScript wrappers.
+
+Hover has an interesting wrinkle. The documentation leaves it out of the list of merged features, but [the 25.07.1 implementation](https://github.com/helix-editor/helix/blob/25.07.1/helix-term/src/commands/lsp.rs#L1023-L1073) collects answers from multiple servers. Go to definition does the same. I could keep TypeScript first and still get CSS for `p-2`.
+
+## Format on save with Prettier
+
+Try saving this in `Receipt.tsx`:
+
+{/* prettier-ignore */}
+```tsx
+import {Price} from "./Price";
+export const Receipt=()=> <Price   cents={1299}/>
+```
+
+With the sample `.prettierrc` you'll get:
+
+```tsx
+import { Price } from './Price'
+export const Receipt = () => <Price cents={1299} />
+```
+
+Helix pipes the unsaved buffer into Prettier. [`--stdin-filepath`](https://prettier.io/docs/cli#--stdin-filepath) gives it the filename it would otherwise be missing. Prettier can choose the parser for `.tsx` or `.jsx` and look up the project's formatting options. For example, `Price.tsx` goes through the TypeScript parser while `Demo.jsx` can use Prettier's JavaScript parser. A configured external formatter takes precedence over LSP formatting. Without one, server order matters. The same goes if Helix can't run the formatter, and it doesn't tell you. When I took Prettier out of the project and saved, the spacing was fixed but the double quotes and semicolons stayed.
+
+For a file in a subfolder, Helix runs Prettier from that folder. It still found my `.prettierrc`. It missed the `.prettierignore` at the root and formatted a file I'd told Prettier to leave alone.
+
+Two switches have to agree. The language needs `auto-format = true` and the global `[editor]` section in `config.toml` must allow it. The [global default](https://docs.helix-editor.com/editor.html) is true.
+
+When I checked my own setup I found `auto-format = true` in the TSX block and `auto-format = false` in `config.toml`. I tried all three combinations where at least one switch was on. The file formatted on save only when both were on. `:format` worked in all three. Save afterwards with `:w`.
+
+I also found two copies of Prettier on my machine. Helix could find the global one just fine. Putting the project's `node_modules/.bin` first when I launch it is how I get the version the rest of the team uses.
+
+## Add ESLint and Tailwind CSS
+
+Run this in the same TypeScript 6 example. It installs everything referenced by the <a href={`${process.env.BASE_PATH || ''}/static/helix-react-extended.toml`} download className="break-words">extended languages.toml</a>.
+
+```sh
+npm install -D -E eslint@10.17.0 @typescript-eslint/parser@8.79.0 \
+  vscode-langservers-extracted@4.8.0 tailwindcss@4.3.5 \
+  @tailwindcss/language-server@0.16.0
+```
+
+Use this **instead of** the minimal file. For linting alone, install the first three packages and add just the ESLint entry to each minimal server list.
+
+```toml
+[[language]]
+name = "tsx"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+  { name = "tailwindcss-ls", only-features = ["completion", "hover", "diagnostics"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "jsx"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+  { name = "tailwindcss-ls", only-features = ["completion", "hover", "diagnostics"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "typescript"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "javascript"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+```
+
+### See an ESLint error and apply a fix
+
+The [extracted server package](https://github.com/hrsh7th/vscode-langservers-extracted) provides `vscode-eslint-language-server`. The project provides ESLint, the parser and the rules. Helix 25.07.1 already defines the ESLint and Tailwind server commands. The lists above attach them to the relevant files.
+
+With `vscode-langservers-extracted` 4.10.0, the server started, found ESLint and never showed me the violation. With 4.8.0, I got the diagnostic and could apply its fix. It's the TypeScript 7 problem again. From 4.9.0, this package's ESLint server also waits to be asked for diagnostics. [Other Helix users ran into the same version boundary](https://github.com/helix-editor/helix/discussions/11506).
+
+The pin is old. Version 4.8.0 is from October 2023, and the newest release, 4.10.0, only gets you to May 2024. When I ran `npm audit` it flagged six packages, all reached through the Markdown server in the same bundle. These configurations never start that server, and 4.10.0 got the same count. Don't reach for `npm audit fix --force`. It offered me 4.7.0.
+
+The extended file also worked on my master build with 4.8.0. To use 4.10.0 there, add `"pull-diagnostics"` to the ESLint entry's `only-features`. Leave it out on 25.07.1. That release doesn't recognize the name and ignored my whole `languages.toml`.
+
+For the example, create `eslint.config.mjs`. If you have a working [flat config](https://eslint.org/docs/latest/use/configure/configuration-files), keep it and pick a fixable rule you already use.
+
+```js
+import parser from '@typescript-eslint/parser'
+
+export default [
+  {
+    files: ['**/*.{tsx,jsx}'],
+    languageOptions: { parser },
+    rules: { 'prefer-const': 'error' },
+  },
+]
+```
+
+Put this in `Receipt.tsx`. We'll use the two conflicting padding classes in a minute.
+
+{/* prettier-ignore */}
+```tsx
+import { Price } from './Price'
+
+export function Receipt() {
+  let total=1299
+  return <div className="p-2 p-4"><Price cents={total} /></div>
+}
+```
+
+In the exercise directory, create a new `app.css` with this one line. Keep any existing app stylesheet intact.
+
+{/* prettier-ignore */}
+```css
+@import "tailwindcss";
+```
+
+Save your buffers and quit Helix. Check the lint rule outside the editor, then reopen the file with the extended configuration.
+
+```sh
+./node_modules/.bin/eslint Receipt.tsx
+PATH="$PWD/node_modules/.bin:$PATH" hx Receipt.tsx
+```
+
+ESLint should exit with one error. `total` never gets reassigned.
+
+Make a small spacing change and save. Prettier fixes the spacing. The `let` stays. Put the cursor on `total`, press `Space a`, select **Fix this prefer-const problem** with the arrow keys and press Enter. Save again and wait for the write confirmation. Now it's `const`. I ran the same ESLint command again and it exited cleanly.
+
+**Does Helix fix ESLint errors on save?** These files don't. You may find `code-actions-on-save` and `source.fixAll.eslint` in [the master documentation](https://docs.helix-editor.com/master/languages.html). That's a different build from the stable release I used here.
+
+### Get Tailwind CSS autocomplete in JSX and TSX
+
+Put the cursor on `p-2` and press `Space k`. I got the CSS declaration and a warning that `p-2` and `p-4` set the same properties. Replace `p-4` with `fle` in insert mode. Pick `flex` from the menu. If the menu is late, wait for the project to load and try `Ctrl-x`.
+
+I moved `app.css` out of the way and got `No hover results available.` Putting it back brought the CSS and the conflict warning back. The executable was there the whole time. The [Tailwind language server](https://github.com/tailwindlabs/tailwindcss-intellisense) also had to find the project.
+
+- For **v4**, install `tailwindcss` in the project and make sure there's a CSS file importing it. That's what `app.css` does here.
+- For **v3**, look for a recognized config such as `tailwind.config.js` or `tailwind.config.ts`. I tested v4.
+
+In a Next.js project you may already have the import in `app/globals.css`. There's no need to create another stylesheet. The little exercise only tests editor support. To see the classes in a browser you still need your app to build and load the CSS.
+
+## Emmet and React snippets
+
+I left [Emmet](https://github.com/olrtg/emmet-language-server) out of the downloads. The version I tested, `@olrtg/emmet-language-server@2.8.1`, pulled in a deprecated copy of `tar` through `bumpp`. If you're considering it for a shared project, check that dependency first.
+
+For the optional test I ran `npm install -D -E @olrtg/emmet-language-server@2.8.1` in the disposable project and put this above the language entries:
+
+```toml
+[language-server.emmet]
+command = "emmet-language-server"
+args = ["--stdio"]
+```
+
+Add `{ name = "emmet", only-features = ["completion"] }` as the last item in the extended `tsx` and `jsx` arrays and restart Helix. Inside the `div`, open a blank line and type `ul>li*2`. Choose the Emmet completion. You should get a list with two empty `li` elements.
+
+Typing `<Pric` asks for a real symbol from the project. Emmet constructs markup from an abbreviation. Either kind of server can send a completion as a snippet, with places for you to fill in. Stable Helix already understands that format. You don't need a separate snippet server to move through those placeholders with Tab.
+
+### Where my own snippets came from
+
+My `hx --version` said 25.07.1 too. The upstream binary I tested showed `a05c151b`. My build, `022f880d`, belonged to [a fork with its own snippet system](https://github.com/gj1118/helix/blob/022f880df/book/src/snippets.md). I had also installed [simple-completion-language-server](https://github.com/estin/simple-completion-language-server), or `scls`.
+
+I turned off `scls` and typed `rfc`. My React component template still appeared. I turned off the fork's snippet suggestions and left `scls` running with the same files. No template. My files used `[[snippet]]`. The version of `scls` I had installed expected `[[snippets]]`.
+
+That's one fewer server in the download. If you want personal templates on upstream stable, here's the separate setup I tested with an existing `simple-completion-language-server` executable on PATH. Follow [the installation instructions for the tested revision](https://github.com/estin/simple-completion-language-server/tree/68e47074ee2bcf5592079b1c3d133d54ad9e1baf), then add this above the language entries:
+
+```toml
+[language-server.scls]
+command = "simple-completion-language-server"
+```
+
+Add `{ name = "scls", only-features = ["completion"] }` as another item in the `tsx` and `jsx` server arrays. In `~/.config/helix/snippets/snippets.toml`, add:
+
+```toml
+[[snippets]]
+prefix = "rfc"
+scope = ["typescriptreact", "javascriptreact"]
+body = 'export function ${1:Component}() { return <div>$0</div> }'
+```
+
+Restart Helix and accept `rfc` in an empty TSX buffer. I typed `Receipt` over `Component`, pressed Tab and typed `Paid`. That left me with `export function Receipt() { return <div>Paid</div> }`.
+
+## When hx --health is green but editing still fails
+
+I check these in order, from the directory where I normally open the project.
+
+1. **Check the actual file type.** Run `PATH="$PWD/node_modules/.bin:$PATH" hx --health tsx`. A good result for `typescript` doesn't cover `tsx`. Check the paths as well as the ticks. `hx --health` without a language lists the config, runtime and log locations.
+2. **Ask the project directly.** Run `./node_modules/.bin/tsc --noEmit`, `./node_modules/.bin/eslint Receipt.tsx` or `./node_modules/.bin/prettier --stdin-filepath Receipt.tsx < Receipt.tsx`. The last command prints what Helix should get back. A parser error or an ignored file here is a project problem.
+3. **Check what belongs to the project.** If the import is missing, save the exported component and run `./node_modules/.bin/tsc --listFilesOnly`. Look for both files. Check the export name and the nearest `tsconfig.json`. If you get duplicate errors, check the server list and the rule names. ESLint can also be configured to report Prettier differences.
+4. **Check the root.** Helix looks for markers such as `package.json` and `tsconfig.json` for TSX. In a monorepo, open the app directory and repeat the check there. The working directory determines what `$PWD` points at. A nested app may have its own ESLint config, SDK and stylesheet. The [Next.js plugin's `rootDir`](https://nextjs.org/docs/app/api-reference/config/eslint#specifying-a-root-directory-within-a-monorepo) tells that plugin where the app lives. It doesn't change Helix's PATH.
+5. **Read the log.** Start with `PATH="$PWD/node_modules/.bin:$PATH" hx -v Receipt.tsx` and use `:log-open`. Look for the server name, selected SDK, missing executable or config error. Logs can contain source and local paths. Check before sharing them. After fixing project files try `:lsp-restart`. After changing PATH or `languages.toml`, quit and launch again.
+
+## How much memory does this use?
+
+When I measured [my MacBook setup](/blog/reviving-my-macbook-air/#did-any-of-this-actually-save-memory), Helix on its own took 16 MiB. In a separate run with one TSX file from this portfolio open, Helix itself took 14 MiB. The whole group took **1,139 MiB**. Of that, `vtsls` and `tsserver` accounted for 884 MiB and Tailwind for another 190 MiB.
+
+Those were macOS physical footprint readings on one 8 GB M1, after 2.5 seconds for the bare editor and eight seconds for TSX. The two editor readings came from different runs. Opening a React component doesn't give me 2 MiB back.
+
+The 1,139 MiB also belongs to my personal configuration, with `vtsls`, ESLint, Tailwind, Emmet and `scls` attached. Neither download uses that combination, so I measured both the same way in the exercise project with `Receipt.tsx` open.
+
+| Download | Helix itself | Helix and its servers |
+| -------- | ------------ | --------------------- |
+| Minimal  | 10 MiB       | 444 to 462 MiB        |
+| Extended | 10 to 11 MiB | 902 to 930 MiB        |
+
+Those are three runs each, read eight seconds after the expected errors appeared. In the extended runs Tailwind took about 370 MiB and ESLint about 100 MiB. The project and the timing differ from the MacBook test, so the totals don't compare with 1,139 MiB. Two components are also about as small as a React project gets.
+
+## What I gave up moving from Zed
+
+I was already using Vim mode in Zed. Selecting something before acting on it took a little getting used to. I stopped missing the panels and the extensions that configured themselves fairly quickly.
+
+I spend more time reviewing diffs, changing a few lines and writing Markdown these days than I do finding my way around unfamiliar codebases. If I spent most of my day stepping through an application in a graphical debugger, I'd have a different list of things to try before switching editors.
+
+For the edits I make, I want to be able to change a component in one file and find out what I broke in another. Try the string first. An editor can get the import right and still miss the error.
+
+---
+
+**A note on methodology.** I used coding agents to help test these configurations in isolated Helix sessions on my Mac, inspect upstream implementations, and review this article. Both downloadable configurations were tested against upstream Helix 25.07.1.

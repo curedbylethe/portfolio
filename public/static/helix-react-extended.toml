@@ -1,0 +1,37 @@
+[[language]]
+name = "tsx"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+  { name = "tailwindcss-ls", only-features = ["completion", "hover", "diagnostics"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "jsx"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+  { name = "tailwindcss-ls", only-features = ["completion", "hover", "diagnostics"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "typescript"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
+
+[[language]]
+name = "javascript"
+language-servers = [
+  "typescript-language-server",
+  { name = "vscode-eslint-language-server", only-features = ["diagnostics", "code-action"] },
+]
+formatter = { command = "prettier", args = ["--stdin-filepath", "%{buffer_name}"] }
+auto-format = true
