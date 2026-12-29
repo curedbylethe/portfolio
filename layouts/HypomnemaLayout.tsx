@@ -29,7 +29,9 @@ export default function HypomnemaLayout({
           ))}
         </div>
       </header>
-      <div className="fp-article-content">{children}</div>
+      <div data-article-body={content.slug} className="fp-article-content">
+        {children}
+      </div>
       <nav className="fp-post-pagination" aria-label="Post navigation">
         <Link href="/blog">← All posts</Link>
       </nav>

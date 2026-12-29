@@ -2,7 +2,8 @@ import 'css/tailwind.css'
 import 'pliny/search/algolia.css'
 import 'remark-github-blockquote-alert/alert.css'
 
-import { Analytics, AnalyticsConfig } from 'pliny/analytics'
+import PortfolioAnalytics from '@/components/PortfolioAnalytics'
+import { portfolioBasePath } from '@/components/portfolio-analytics'
 import { SearchProvider, SearchConfig } from 'pliny/search'
 import Header from '@/components/Header'
 import SectionContainer from '@/components/SectionContainer'
@@ -13,6 +14,9 @@ import { Metadata } from 'next'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteMetadata.siteUrl),
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION?.trim() || undefined,
+  },
   title: {
     default: siteMetadata.title,
     template: `%s | ${siteMetadata.title}`,
@@ -53,6 +57,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const basePath = process.env.BASE_PATH || ''
+  const umamiId = process.env.NEXT_UMAMI_ID?.trim()
+  const umamiScript = process.env.UMAMI_SCRIPT_URL?.trim()
+  const analyticsEnabled =
+    process.env.NODE_ENV === 'production' &&
+    process.env.EXPORT === '1' &&
+    basePath === portfolioBasePath &&
+    umamiId &&
+    /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(umamiId) &&
+    umamiScript &&
+    /^https:\/\/(?:cloud|analytics|us|eu)\.umami\.is\/[\w.-]+(?:\/[\w.-]+)*\.js$/.test(umamiScript)
 
   return (
     <html lang={siteMetadata.language} className="scroll-smooth" suppressHydrationWarning>
@@ -87,7 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <link rel="alternate" type="application/rss+xml" href={`${basePath}/feed.xml`} />
       <body className="antialiased">
         <ThemeProviders>
-          <Analytics analyticsConfig={siteMetadata.analytics as AnalyticsConfig} />
+          {analyticsEnabled && <PortfolioAnalytics id={umamiId} src={umamiScript} />}
           <SectionContainer>
             <SearchProvider searchConfig={siteMetadata.search as SearchConfig}>
               <Header />

@@ -8,7 +8,13 @@ export default function CvDownloadLink({
   children?: React.ReactNode
 }) {
   return (
-    <Link href="/static/Parsa_Jahanbani_CV.pdf" download prefetch={false} className={className}>
+    <Link
+      data-cv-download
+      href="/static/Parsa_Jahanbani_CV.pdf"
+      download
+      prefetch={false}
+      className={className}
+    >
       {children ?? 'Download CV'}
     </Link>
   )

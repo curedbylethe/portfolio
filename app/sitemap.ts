@@ -11,20 +11,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const blogRoutes = allBlogs
     .filter((post) => !post.draft)
     .map((post) => ({
-      url: `${siteUrl}/${post.path}`,
+      url: `${siteUrl}/${post.path}/`,
       lastModified: post.lastmod || post.date,
     }))
 
   const routes = [
-    '/',
+    '',
+    '/about',
     '/blog',
     '/projects',
     '/projects/soorin',
     ...projectsData.map(({ href }) => href),
     '/tags',
   ].map((route) => ({
-    url: `${siteUrl}${route}`,
-    lastModified: new Date().toISOString().split('T')[0],
+    url: `${siteUrl}${route}/`,
   }))
 
   return [...routes, ...blogRoutes]

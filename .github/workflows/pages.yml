@@ -53,6 +53,9 @@ jobs:
         env:
           EXPORT: 1
           UNOPTIMIZED: 1
+          NEXT_UMAMI_ID: ${{ vars.NEXT_UMAMI_ID }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          UMAMI_SCRIPT_URL: ${{ vars.UMAMI_SCRIPT_URL }}
           BASE_PATH: ${{ steps.configurepages.outputs.base_path }}
       - uses: actions/upload-pages-artifact@v3
         with:
