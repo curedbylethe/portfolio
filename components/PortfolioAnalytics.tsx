@@ -11,7 +11,13 @@ import {
   referrerOrigin,
 } from './portfolio-analytics'
 
-type Payload = { url: string; referrer: string; name?: string; data?: Record<string, string> }
+type Payload = {
+  url: string
+  referrer: string
+  title: string
+  name?: string
+  data?: Record<string, string>
+}
 
 declare global {
   interface Window {
@@ -84,9 +90,10 @@ function observeArticle(body: HTMLElement, track: () => void) {
 export default function PortfolioAnalytics({ id, src }: { id: string; src: string }) {
   const pathname = usePathname()
   const [enabled, setEnabled] = useState(false)
-  const [ready, setReady] = useState(false)
   const [restores, setRestores] = useState(0)
-  const visit = useRef<{ url: string; referrer: string }>(null)
+  const visit = useRef<Payload>(null)
+  const pending = useRef<Payload[] | null>([])
+  const ready = useRef(false)
 
   useEffect(() => {
     if (!trackingAllowed()) return
@@ -110,18 +117,22 @@ export default function PortfolioAnalytics({ id, src }: { id: string; src: strin
   }, [])
 
   useEffect(() => {
-    if (!ready || !trackingAllowed()) return
+    if (!trackingAllowed()) return
+    function report(event: Payload) {
+      if (ready.current) void window.umami?.track((payload) => ({ ...payload, ...event }))
+      else pending.current?.push(event)
+    }
     const url = new URL(location.href)
     const clean = pageUrl(url)
     if (!visit.current || new URL(visit.current.url).pathname !== new URL(clean).pathname) {
-      const referrer = visit.current?.url || document.referrer
-      visit.current = { url: clean, referrer }
-      void window.umami?.track((payload) => ({ ...payload, url: clean, referrer }))
+      const referrer = referrerOrigin(visit.current?.url || document.referrer)
+      visit.current = { url: clean, referrer, title: document.title }
+      report(visit.current)
     }
 
     function track(name: string, data: Record<string, string>) {
       const current = visit.current
-      if (current) void window.umami?.track((payload) => ({ ...payload, ...current, name, data }))
+      if (current) report({ ...current, name, data })
     }
 
     function click(event: MouseEvent) {
@@ -148,7 +159,7 @@ export default function PortfolioAnalytics({ id, src }: { id: string; src: strin
       document.removeEventListener('auxclick', click, true)
       stopReading?.()
     }
-  }, [pathname, ready, restores])
+  }, [pathname, restores])
 
   return enabled ? (
     <Script
@@ -161,7 +172,16 @@ export default function PortfolioAnalytics({ id, src }: { id: string; src: strin
       data-do-not-track="true"
       data-exclude-hash="true"
       data-before-send="portfolioBeforeSend"
-      onReady={() => setReady(true)}
+      onReady={() => {
+        ready.current = true
+        pending.current?.forEach((event) => {
+          void window.umami?.track((payload) => ({ ...payload, ...event }))
+        })
+        pending.current = null
+      }}
+      onError={() => {
+        pending.current = null
+      }}
     />
   ) : null
 }
