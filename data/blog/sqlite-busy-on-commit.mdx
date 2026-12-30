@@ -1,0 +1,334 @@
+---
+title: 'Why SQLite Returns SQLITE_BUSY on COMMIT and How to Handle It'
+date: '2026-12-30'
+tags: ['SQLite', 'Go', 'Databases', 'Software engineering']
+summary: 'Reproduce SQLITE_BUSY on COMMIT in two SQLite shells. See when you can retry the commit, when to start over and what Go’s sql.Tx does after an error.'
+authors: ['default']
+draft: false
+---
+
+I resolved a review comment, checked how many rows I'd updated and got one.
+
+Then I typed `COMMIT;`.
+
+```text
+Error near line 6: database is locked
+```
+
+I read the comment back. Resolved. The other copy of `sqlite3` I had open still showed the comment as unresolved. It was also the reason I couldn't save it yet.
+
+In SQLite's rollback-journal mode a reader can let you start a write transaction and run the `UPDATE`, then prevent you from getting the exclusive access you need to commit. **When that reader causes `SQLITE_BUSY` on `COMMIT`, SQLite leaves the transaction open.** Once the reader finishes you can try `COMMIT` again. I did, without repeating the update.
+
+In Go, the second `tx.Commit()` returned `sql.ErrTxDone`. We'll get to [what happened to the transaction](#handling-sqlite-commit-errors-in-go).
+
+<TOCInline toc={props.toc} toHeading={3} asDisclosure collapse />
+
+## Make COMMIT fail in two SQLite shells
+
+Open two terminals in the same empty directory on a local disk. All you need for this part is `sqlite3`. I used SQLite 3.54.0 on macOS. If you'd like to run the automated tests too, <a href={`${process.env.BASE_PATH || ''}/static/sqlite-busy-on-commit.zip`} download className="break-words">download the SQLite examples and tests</a>.
+
+**In terminal A**, run `sqlite3 -list -noheader review.db` and enter the following.
+
+```sql
+PRAGMA journal_mode = DELETE;
+CREATE TABLE comments(
+  id INTEGER PRIMARY KEY,
+  resolved INTEGER NOT NULL
+);
+INSERT INTO comments VALUES (1, 0);
+
+BEGIN;
+SELECT resolved FROM comments WHERE id = 1;
+```
+
+You should get `delete` and `0`. Check the first one before going any further. We'll [try WAL separately](#try-the-same-comment-in-wal-mode).
+
+Leave A open. The `SELECT` has finished printing its result, but the transaction is still open.
+
+**In terminal B**, run `sqlite3 -list -noheader review.db` and enter these five lines.
+
+```sql
+PRAGMA journal_mode;
+PRAGMA busy_timeout = 0;
+BEGIN IMMEDIATE;
+UPDATE comments SET resolved = 1 WHERE id = 1;
+SELECT changes();
+```
+
+I got these three lines back.
+
+```text
+delete
+0
+1
+```
+
+Same journal mode, zero milliseconds to wait for a lock and one row updated. Now in **B** run
+
+```sql
+COMMIT;
+```
+
+You should get `database is locked`. The prefix varies between shells. If you got the error on `BEGIN IMMEDIATE`, check for another writer. If the commit succeeded, check that A actually ran the `SELECT` inside the transaction and that both shells show the same file under `.databases`.
+
+Run this in **B**, then **A**.
+
+```sql
+SELECT resolved FROM comments WHERE id = 1;
+```
+
+B says `1`. A says `0`. Now type `COMMIT;` **in A first, then in B**. Both should finish quietly. Quit both shells with `.quit` and ask a third one.
+
+```sh
+sqlite3 -list -noheader review.db \
+  'SELECT resolved FROM comments WHERE id = 1;'
+```
+
+I got `1`. There's only one `UPDATE` in the whole exercise.
+
+## Why the UPDATE succeeded
+
+The line I'd have been inclined to add to fix a locking problem is already in there.
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+Look up [SQLITE_BUSY in SQLite's result codes](https://www.sqlite.org/rescode.html#busy). The page says that once `BEGIN IMMEDIATE` succeeds, no subsequent operation on the same database “through the next COMMIT” will return `SQLITE_BUSY`. Taken literally, that includes the `COMMIT` that just failed on `review.db`.
+
+The [transaction documentation](https://www.sqlite.org/lang_transaction.html#implicit_versus_explicit_transactions) describes the case we just ran. A reader can block the commit, and the writer can try it again later. Here's where the two connections got in each other's way in `DELETE` mode.
+
+| Reader A | Writer B |
+| --- | --- |
+| `BEGIN`, then `SELECT` takes a shared lock | |
+| Holds the shared lock | `BEGIN IMMEDIATE` reserves the writer slot |
+| | `UPDATE` changes a page in memory |
+| Still holds the shared lock | `COMMIT` needs exclusive access and fails |
+| `COMMIT` releases the lock | |
+| | `COMMIT` succeeds |
+
+A [RESERVED lock](https://www.sqlite.org/lockingv3.html#locking) keeps a second writer out. Existing readers can carry on and new readers can still start. For this little update SQLite can keep the changed page in its cache. It has the rollback journal to keep track of the original contents.
+
+To [write the changes back to the database file](https://www.sqlite.org/atomiccommit.html#obtaining_an_exclusive_lock), B needs an EXCLUSIVE lock. On the way there it takes a PENDING lock, which stops new readers coming in while the existing ones finish. A is one of the existing ones. It could have sat there until I closed the laptop.
+
+That's the distinction I'd keep in mind when reading the guarantee. B got the writer slot up front. It still had to wait for A at commit. Even the timing of that wait depends on the work you do. A larger transaction can [spill dirty pages out of the cache](https://www.sqlite.org/pragma.html#pragma_cache_spill) and need exclusive access earlier.
+
+## Is the transaction still active?
+
+[`changes()`](https://www.sqlite.org/c3ref/changes.html) answered the question I asked it. The last `UPDATE` affected one row. Reading it back on B was a fairly useless second opinion. A connection can see its own uncommitted changes.
+
+I repeated the exercise with two SQLite connections in a small C program. The optional `native/probe.c` in the download checks [whether autocommit is on](https://www.sqlite.org/c3ref/get_autocommit.html) and [what kind of transaction is active](https://www.sqlite.org/c3ref/txn_state.html) on the main database.
+
+| On B | Autocommit | Transaction |
+| --- | --- | --- |
+| After the update | Off | WRITE |
+| After the failed commit | Off | WRITE |
+| After the successful retry | On | NONE |
+
+Try looking at A too. Immediately after `BEGIN`, autocommit was off and the transaction state was **NONE**. The first `SELECT` changed it to READ. That's why leaving a shell open at `BEGIN;` alone won't reproduce the problem.
+
+The last row in the table would look the same after a rollback. It's the fresh read of `1` that tells us which version of the comment we kept.
+
+## Why busy_timeout sometimes returns immediately
+
+Reopen the same file in both shells, still in `delete` mode. In **A**, put the comment back to `0`.
+
+```sql
+UPDATE comments SET resolved = 0 WHERE id = 1;
+```
+
+Start the next transaction in **B**.
+
+```sql
+BEGIN IMMEDIATE;
+```
+
+Now in **A** run these one at a time. Expect an error on the second line.
+
+```sql
+PRAGMA busy_timeout = 500;
+BEGIN IMMEDIATE;
+```
+
+B already has the reservation. A waited about **562 ms** on my machine and returned `SQLITE_BUSY`. A didn't start a transaction, so I could try this next in **A**, leaving B exactly as it was.
+
+```sql
+BEGIN;
+SELECT resolved FROM comments WHERE id = 1;
+UPDATE comments SET resolved = 1 WHERE id = 1;
+```
+
+The `UPDATE` failed in **0.025 ms**. Same connection, same 500 ms timeout. Those are two individual timings from the probe.
+
+On the first attempt B could finish and give A its turn. On the second, A has a read lock and wants B's reservation. If B writes, it'll need A to give up that read lock to commit. SQLite can [skip the busy handler to avoid a deadlock](https://www.sqlite.org/c3ref/busy_handler.html). Waiting half a second while holding on to the very lock the other writer needs wouldn't improve matters much.
+
+Run `ROLLBACK;` in A, then B. If you know you'll read a comment and then edit it, `BEGIN IMMEDIATE` lets you find out about the other writer before you've done the read. Using it to display a list of comments would reserve the only writer slot just to look at them. `BEGIN EXCLUSIVE` would go further in rollback mode and keep other readers out too. In WAL mode [EXCLUSIVE and IMMEDIATE work alike](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions).
+
+### When waiting helps
+
+Back in the first exercise, A only had to finish reading. I tried B's commit with a 100 ms [busy timeout](https://www.sqlite.org/c3ref/busy_timeout.html) and left A open. About 119 ms later I got BUSY again. The timeout sets a sleep budget for lock contention on that connection. It isn't a deadline for the whole transaction.
+
+In the automated test I allowed three seconds and opened a third connection. As soon as that connection couldn't start a new read, the test released A. B's first commit succeeded. The third connection gives the test a way to tell when B is waiting without guessing how fast the machine is.
+
+## Try the same comment in WAL mode
+
+Quit both shells. Open A again on `review.db` and run
+
+```sql
+PRAGMA journal_mode = WAL;
+UPDATE comments SET resolved = 0 WHERE id = 1;
+BEGIN;
+SELECT resolved FROM comments WHERE id = 1;
+```
+
+Check for `wal` and `0`. Open B on the same file **after** changing modes. Check that the first line below returns `wal` too.
+
+```sql
+PRAGMA journal_mode;
+BEGIN IMMEDIATE;
+UPDATE comments SET resolved = 1 WHERE id = 1;
+COMMIT;
+```
+
+This time B committed while A was still reading. SQLite could append the changes to the [write-ahead log](https://www.sqlite.org/wal.html#how_wal_works) while A kept its place in the old version.
+
+Back in **A**, try resolving the comment you still see as open.
+
+```sql
+SELECT resolved FROM comments WHERE id = 1;
+UPDATE comments SET resolved = 1 WHERE id = 1;
+```
+
+I got `0` and another locked database. This time the error was on the `UPDATE`. The probe reported primary code 5 and extended code **517**, [SQLITE_BUSY_SNAPSHOT](https://www.sqlite.org/isolation.html).
+
+B has already finished. There's nobody left to wait for. A is trying to write from an out-of-date snapshot. In A run
+
+```sql
+ROLLBACK;
+BEGIN;
+SELECT resolved FROM comments WHERE id = 1;
+COMMIT;
+```
+
+There's the `1`. Good thing we checked before sending a second notification to whoever wrote the comment.
+
+## Can I retry a failed SQLite COMMIT?
+
+First find out which call failed. Log that alongside the [primary and extended result codes](https://www.sqlite.org/rescode.html), before another call changes the error on the connection. Here's what I'd do with direct control of the SQLite connection.
+
+| Failure | What to do next |
+| --- | --- |
+| BUSY at `BEGIN IMMEDIATE` | No new transaction started. Allow a bounded wait or retry the begin. |
+| BUSY at `UPDATE` inside an explicit transaction | [Roll back if still active](https://www.sqlite.org/c3ref/step.html), then restart and redo any reads. |
+| BUSY at `COMMIT` with a blocking reader | The transaction is open. Retry COMMIT on that connection after the reader finishes. Roll back if giving up. |
+| BUSY at `COMMIT` with an unfinished write of your own | Finish the statement and check its result first. Another connection can't fix this one. |
+| BUSY_SNAPSHOT on upgrade | End the old read transaction. Start again and reconsider the write. |
+| LOCKED | Check for a conflicting statement on this connection or a shared-cache conflict. Release it and check transaction state before continuing. |
+| [Deferred foreign key](https://www.sqlite.org/foreignkeys.html#fk_deferred) rejected at `COMMIT` | Still open. Fix the data and commit again, or roll back. Waiting won't supply the missing row. |
+| FULL, IOERR, NOMEM or INTERRUPT | SQLite may already have rolled back. Check autocommit, roll back any remaining transaction and investigate the cause before retrying. |
+
+The reader case tells you something specific that a bare BUSY code doesn't. SQLite also lists BUSY among the errors that can trigger automatic rollback in some circumstances.
+
+Give the whole operation a limit, including any waits inside SQLite. Stop scheduling retries when the caller cancels. Before replaying a transaction, consider what else the function does. Setting `resolved = 1` twice is easy enough to live with. Sending email twice is a little harder to roll back.
+
+## Handling SQLite commit errors in Go
+
+Here's how to make the comment mysteriously reopen. At the end of a Go function that returns an error, after checking the update, do this.
+
+```go
+_ = tx.Commit()
+return nil
+```
+
+The caller prints `Resolved comment 1`. The next time you open the review it's unresolved.
+
+I ran into a version of this while working on [Oyo, a terminal code review tool](https://github.com/ahkohd/oyo/pull/192). A resolve command could exit with status zero and return `ok: true` while a separate status command still showed the comment as unresolved. A reader blocking commit was one way to get there. Rejecting the write with a trigger did it too.
+
+I wanted to know whether I could use the fix from the [two shells](#make-commit-fail-in-two-sqlite-shells) and just call `tx.Commit()` again. Here's what happened with Go 1.27.5 and `github.com/mattn/go-sqlite3` v1.14.32.
+
+| Call on the same `*sql.Tx` | Result |
+| --- | --- |
+| `tx.Commit()` | `database is locked` (5) |
+| `tx.Commit()` | `sql.ErrTxDone` |
+| `tx.Rollback()` | `sql.ErrTxDone` |
+
+[`database/sql`](https://pkg.go.dev/database/sql#Tx) is finished with the transaction. In the [Go implementation](https://github.com/golang/go/blob/master/src/database/sql/sql.go), `Tx.Commit` marks it done before calling the driver. That still leaves a question. Who's going to tell SQLite?
+
+[This driver's `SQLiteTx.Commit`](https://github.com/mattn/go-sqlite3/blob/v1.14.32/sqlite3.go) tries a `ROLLBACK` if the commit returns an error. It returns the original error and ignores the result of that cleanup.
+
+I held on to a `*sql.Conn` so I could check the physical connection before it went back into the pool. Autocommit was off before the failed commit and back on afterwards. The comment was unresolved. When I returned the connection and asked the pool for another, I got the same driver connection back. A fresh transaction worked.
+
+That's one successful cleanup with this driver. `sql.ErrTxDone` alone tells you about the Go handle. It can't tell you whether the driver cleaned up successfully or which connection the pool will give you next.
+
+### Return the commit error
+
+Here's the function from the download. The example database contains just comment 1.
+
+```go
+const update = "UPDATE comments SET resolved = 1 WHERE id = 1"
+
+func resolve(ctx context.Context, db *sql.DB) error {
+    tx, err := db.BeginTx(ctx, nil)
+    if err != nil {
+        return fmt.Errorf("begin: %w", err)
+    }
+    defer tx.Rollback()
+
+    result, err := tx.ExecContext(ctx, update)
+    if err != nil {
+        return fmt.Errorf("update: %w", err)
+    }
+    n, err := result.RowsAffected()
+    if err != nil {
+        return err
+    }
+    if n != 1 {
+        return fmt.Errorf("matched %d comments", n)
+    }
+
+    if err := tx.Commit(); err != nil {
+        return fmt.Errorf("commit: %w", err)
+    }
+    return nil
+}
+```
+
+The deferred rollback covers the early returns. Once the driver has attempted the commit, that defer gets `sql.ErrTxDone` too. [Only report success](https://go.dev/doc/database/execute-transactions) when `resolve` returns nil.
+
+The demo opens the writer with `_txlock=immediate` and `_busy_timeout=250` in the connection string so each connection gets a short wait. Running a single `PRAGMA` on a pool could configure a different connection from the one doing the write. This driver runs COMMIT with a background context, so don't count on cancelling the request to interrupt a commit already in progress.
+
+For the reader conflict we reproduced, I'd let the caller try `resolve` again in a new transaction once the reader is gone. I wouldn't put every error from `Commit` through a retry loop.
+
+## Test what the next connection sees
+
+Extract the ZIP and open the extracted directory. You'll need Go with cgo enabled and a C compiler. Run
+
+```sh
+go run .
+go test -count=1 -run '^TestResolve$' -v
+```
+
+The program should print `Resolved comment 1` and `Fresh connection: 1`. The test should pass and print `commit: database is locked`. If that sounds like a rather generous definition of passing, try breaking it.
+
+In `main.go` replace the whole final `if err := tx.Commit()` block with `_ = tx.Commit()`. Keep `return nil`. Run the same test again. I got
+
+```text
+main_test.go:62: reported success while the reader blocked COMMIT
+```
+
+The test uses three separate pools pointing at one temporary file. The reader keeps its transaction open. The writer has a zero timeout. The third connection checks what got saved. Three ordinary [`:memory:` databases](https://www.sqlite.org/inmemorydb.html) would give us three entirely private reviews.
+
+The checks in `TestResolve` are worth keeping together.
+
+1. Read the unresolved comment and leave the transaction open.
+2. Call `resolve`. Require a commit error with code 5. A failure at BEGIN or UPDATE fails the test too.
+3. Release the reader. Check from the third connection that the comment is still unresolved.
+4. Call `resolve` again. Require success and read back `1` independently.
+
+With the broken function the last two steps still passed. If I'd only checked what was in the database, I'd have missed the bug. The application had told me the first attempt worked.
+
+Restore the commit check and run `go test -count=1 -v ./...`. All four tests should pass. You can quit both SQLite shells and delete the exercise directory.
+
+---
+
+**A note on methodology.** I used coding agents to help run the experiments, inspect SQLite and driver source, and review this article. The command-line and native tests used SQLite 3.54.0 on macOS 27.0.1. The Go driver bundled SQLite 3.50.4. The timings are from individual runs on this machine.
