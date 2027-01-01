@@ -1,0 +1,367 @@
+---
+title: 'How to diagnose a slow Go test suite'
+date: '2026-12-31'
+tags: ['Go', 'Testing', 'Performance', 'Software engineering']
+summary: 'Find slow Go packages and tests with go test -json, check the test cache and trace the waits a CPU profile misses, including a second spent exiting under -race.'
+images: ['https://curedbylethe.github.io/portfolio/static/images/why-go-tests-are-slow.png']
+authors: ['default']
+draft: false
+---
+
+One of my Go tests had been running for about a second when the ten-minute timeout expired.
+
+I was trying to halve the time it took to run `go test -race` on my 8 GB M1 MacBook Air. The project was Koryphos, an orchestration tool I maintain for local coding agents. Several of them can quite reasonably decide to run the whole suite at once, all on the same laptop.
+
+The timeout was on an earlier run _without_ the race detector. The Mac was swapping heavily and the command took just over 14 minutes. Go had given the whole package ten minutes. By the time that test got a turn, nearly all of the ten minutes were gone.
+
+In [pull request #47](https://github.com/curedbylethe/koryphos/pull/47) I cut 95.3% off the time for one test. The whole suite took 12.3% less time in one pair of warm runs. I'd seen a bigger spread across runs under different loads on that Mac. I missed my target by a minute and 41 seconds.
+
+I find it useful to do much the same accounting on a passing run. Of the time you spent waiting for `go test` to finish, how much could you have saved by making the tests themselves faster?
+
+<TOCInline toc={props.toc} toHeading={3} asDisclosure collapse />
+
+| What you see                                   | Where to start                                                                                                              |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The second run is almost instant               | [Check for a cached result](#what--count1-does-to-the-go-test-cache)                                                        |
+| Even a run with no tests is slow               | [Check build work, setup and exit](#time-the-suite-with-and-without-the-tests)                                              |
+| You can’t tell which test held things up       | [Sort the JSON timings](#find-slow-packages-and-tests-with-go-test--json)                                                   |
+| A long wait barely shows up in the CPU profile | [Trace the parent process](#profiling-go-tests-that-wait-for-subprocesses)                                                  |
+| An empty `-race` run takes an extra second     | [Check the exit sleep](#why-go-test--race-can-take-a-second-to-exit)                                                        |
+| One test got faster and you’re still waiting   | [Estimate the saving](#amdahls-law-for-test-fixtures) and [compare the two runs](#how-to-compare-two-go-test--json-logs)    |
+| More parallel tests make the machine slower    | [Check the limits](#how--p--parallel-and-gomaxprocs-interact) and [watch the host](#high-cpu-and-memory-use-during-go-test) |
+
+## Where the time went in my suite
+
+The test I'd sped up rolls over a log of events. It lives in `internal/runs`. I timed `8ce3e6ad` and the final candidate, `2464d0b7`, with Go 1.27.5 on the Mac. Both builds were warm.
+
+```sh
+GOMAXPROCS=2 go test -p 1 -count=1 -json -race ./...
+```
+
+<GoTestComparison />
+
+I took 13.23s out of `TestEventFeedRolloverAndPaging`. Its entire package finished just 1.5s sooner. That left me with [11.73s to account for](#where-did-the-other-eleven-seconds-go). Fortunately I'd kept the JSON as well as the list I'd made of the twenty slowest tests.
+
+The command line package, all by itself, took 134.061s _after_ I'd sped it up. I had 133.936s to run the whole suite in.
+
+## Time the suite with and without the tests
+
+From the root of your module, try running the suite twice. The second time, ask Go to run only tests whose names are empty. If you normally use `-race`, keep it on for both commands.
+
+```sh
+log=$(mktemp)
+empty=$(mktemp)
+time go test -count=1 -json ./... > "$log"
+printf 'Suite exit status: %s\n' "$?"
+time go test -count=1 -json -run='^$' ./... > "$empty"
+printf 'Empty run exit status: %s\n' "$?"
+```
+
+Check that both exit statuses are zero. A build failure can give you a very encouraging time for running the entire suite.
+
+The shell prints the times. The test output goes into the two temporary files. Keep this terminal open. If the first run had to compile a lot of code, repeat it now that both runs can use a warm build.
+
+If the empty run takes nearly as long, you've reproduced most of the delay without asking Go to run any ordinary test functions. `-run='^$'` filters names. Go still has to load the packages, check build inputs, run any necessary compilation, vet checks and linking, and start the test binaries for packages with tests.
+
+<GoTestPipeline />
+
+A package can open a database in `init` or start a server in [`TestMain`](https://pkg.go.dev/testing#hdr-Main) before it calls `m.Run()`. Neither needs a matching test. If the empty run is quick, I'd look for the cost in the tests and the setup they call. I wouldn't subtract one run from the other and call the difference test time. Even the order in which the packages finish can change.
+
+### What -count=1 does to the Go test cache
+
+Pick a package with tests and substitute its path for mine. Run these from the same directory, this time without `-json` so you can see the summary.
+
+```sh
+pkg=./internal/profile
+go test "$pkg"
+time go test "$pkg"
+time go test -count=1 "$pkg"
+```
+
+**`-count=1` tells Go to run the tests again. It leaves the build cache alone.** If the middle run printed `(cached)`, what you timed was how long it took to find out you didn't need to run them.
+
+There's a small difference between `go test` and `go test .` that's quite hard to see in a timing. The dot puts you in [package list mode](https://pkg.go.dev/cmd/go#hdr-Test_packages), as does `./...`. Go can reuse a successful test result in that mode. With no package argument it runs the tests again.
+
+There's a short list of test flags in `go help test` that still allow a cached result. In Go 1.27.5, `-run`, `-parallel` and `-timeout` are on it. `-count` and `-cpuprofile` aren't. That's why I put `-count=1` even on the command that runs no tests. Go also checks the environment variables the tests consulted and files they opened within the module. You can miss the cache without editing any Go code.
+
+I tried this on 31 December 2026 at `2ba606c`, after the pull request had been merged as `c8869801`. I used Go 1.27.5 on macOS 27.0.1, with `GOMAXPROCS=2` and a warm build cache. These are ordinary runs of `./internal/profile`, one of each.
+
+| Command                               | What Go printed | Time at the terminal |
+| ------------------------------------- | --------------: | -------------------: |
+| `go test ./internal/profile`          |      `(cached)` |                0.71s |
+| `go test -count=1 ./internal/profile` |         10.863s |               11.54s |
+
+If I'd put the difference down to recompiling the package, I'd have had some trouble explaining the middle column. Go had already accounted for 10.863s of the 11.54s in the package run.
+
+### Find slow packages and tests with go test -json
+
+Back in the terminal where you saved `$log` and `$empty`, start with `$log`. If you have `jq`, this lists the ten longest package results, including failures, then the ten longest individual results across the suite. The first column is seconds.
+
+```sh
+jq -r 'select(.Test == null and (.Action == "pass" or .Action == "fail"))
+       | [.Elapsed, .Package, .Action] | @tsv' "$log" | sort -nr | head
+
+jq -r 'select(.Test != null and (.Action == "pass" or .Action == "fail"))
+       | [.Elapsed, .Package, .Test, .Action] | @tsv' "$log" | sort -nr | head
+```
+
+Try the first command on `"$empty"` too. A package near the top of both lists with much the same time is where I'd look for that server in `TestMain`.
+
+The [JSON events](https://pkg.go.dev/cmd/test2json) for the package have no `Test` field. A test and its subtests can all have their own results. Add a subtest's time to its parent's and you can count the same wait twice. Even two entirely unrelated tests can charge you for the same second if they both call `t.Parallel()`.
+
+<GoTestOverlap />
+
+Saving most of the second in the first test lets you spend it waiting for the other one.
+
+Package binaries can overlap too. To see which ones were in flight together, match each package's `start` with its final event by name. Use the timestamps from a fresh run. A timestamp is no guarantee that a test ran. Go 1.27.5 can put a perfectly good `Time` on the line that says `(cached)`. You've timed the replay.
+
+```sh
+jq -r 'select(.Test == null and
+       (.Action == "start" or .Action == "pass" or .Action == "fail" or .Action == "skip"))
+       | [.Time, .Action, .Package] | @tsv' "$log"
+```
+
+That gives you the order Go reported the events in. It won't tell you when the compiler started. For the whole suite I use the shell's clock.
+
+## Profiling Go tests that wait for subprocesses
+
+If a Go test spends most of its time waiting for `git`, taking a CPU profile of the test is a fairly roundabout way of finding out what Git's up to.
+
+Go's [CPU profiler](https://pkg.go.dev/runtime/pprof) samples running code about 100 times a second. When you run a child with `exec.Command`, the profiler can't sample a goroutine while it's asleep in `Wait4`. Whatever CPU time `git` or `sh` uses belongs to another process. Waiting for disk or the network leaves much the same hole.
+
+Set `pkg` to the package you picked out of the JSON. Profile and trace it in separate runs, keeping `-race` if that's where you saw the delay. Use fresh filenames. The CPU profile command also leaves a test binary in the current directory.
+
+```sh
+go test -count=1 -cpuprofile=cpu.out "$pkg"
+go tool pprof cpu.out
+```
+
+Compare the duration with the total time in samples. Type `top` to see where the samples went. If there's very little CPU time to explain a long run, quit `pprof` and take an [execution trace](https://go.dev/doc/diagnostics).
+
+```sh
+go test -count=1 -trace=trace.out "$pkg"
+go tool trace trace.out
+```
+
+Look for long stretches in system calls and follow the stack back to the caller. A wait in a fixture that creates a repository and a wait in the code that checks whether you can switch branches look remarkably similar at the bottom of the stack.
+
+If both go through the same helper, time the call to `cmd.Run()` there and record which operation asked for it. Keep the count and the elapsed time separately. A trace of the parent can tell you when it got the child back. You'll need to look at the child to find out what it was doing in the meantime.
+
+## Why go test -race can take a second to exit
+
+There's a particularly nice case of this where you can dispense with both the test and Git.
+
+Building with `-race` costs you the compilation and linking needed for an instrumented binary. Running it costs more too. Go's [Data Race Detector](https://go.dev/doc/articles/race_detector) documentation gives typical ranges of 2–20× the execution time and 5–10× the memory, depending on the program.
+
+A little further up the same page is `atexit_sleep_ms`. Its default is `1000`. The main goroutine sleeps for 1,000 ms on the way out. On a normal exit each race-instrumented package binary gets its own sleep. If a test runs another copy of that binary as a helper, [the helper gets one too](https://github.com/golang/go/issues/20364). An ordinary copy of `git` doesn't acquire a Go race detector by being called from a test.
+
+Back at `2ba606c` on 31 December I warmed the `-race` build and compared the default with no exit sleep. The change to `GORACE` lasts for one command. Substitute your package again and leave off the macOS `/usr/bin/time -l` prefix if you only want Go's figures.
+
+```sh
+pkg=./internal/profile
+/usr/bin/time -l env GOMAXPROCS=2 GORACE="" \
+  go test -race -count=1 -run='^$' "$pkg"
+/usr/bin/time -l env GOMAXPROCS=2 GORACE="atexit_sleep_ms=0" \
+  go test -race -count=1 -run='^$' "$pkg"
+```
+
+I ran them in the order A, B, B, A, A, B, with A the default. These are the package times beside `[no tests to run]`.
+
+| Exit sleep | Package elapsed in order of observation | Median |
+| ---------- | --------------------------------------- | -----: |
+| 1,000 ms   | 1.339s, 1.660s, 1.593s                  | 1.593s |
+| 0 ms       | 0.552s, 0.832s, 0.739s                  | 0.739s |
+
+That's a difference of **0.854s** between the medians for running no tests. The Mac had about 9.1 GB of swap in use at the time. The `real` times from `/usr/bin/time -l` ranged from 1.02s to 4.86s.
+
+Take the first default run and the second run with the sleep disabled. Going by the clock at the terminal, I could have made quite a case for speeding up the program by making it sleep for a second. It took 1.74s with the sleep and 4.00s without it.
+
+In the pull request I changed the setting for selected child processes in `turn_test.go` and `command_test.go`. `TestTurnClaudeStop`, which went from 2.32s to 0.26s, runs a helper like this. The parent has to wait for the helper to exit before the test can finish.
+
+I wouldn't put `GORACE=atexit_sleep_ms=0` in my shell profile. It leaves the instrumentation in place, but a background goroutine that would have raced during that last second can lose its chance to run and report the race. I didn't inject a race at exit in `TestTurnProcess` to check what the change would miss. I'd use it first to explain a wait, and look at the lifetime of the goroutines in each helper before deciding to keep it.
+
+## How much faster can one test make the suite?
+
+In `events_test.go` the test needs a log that's about to run out of room. The interesting part starts when you have to throw away an old event to make room for a new one. You can spend quite a while getting there if you insist on saving the log every time you put something in it.
+
+The log already had one event. I made the next 510 changes in memory and saved the result once. That saved 509 writes of the event ledger to disk. The test still saves the ledger as it reaches the limit of 512 events and as it rolls over repeatedly. It reads it back too.
+
+Look back at [the measurements in the pull request](https://github.com/curedbylethe/koryphos/pull/47). I can account for the 509 writes a good deal more confidently than I can account for the seconds in that table.
+
+### Amdahl's Law for test fixtures
+
+[Gene Amdahl's argument](https://doi.org/10.1145/1465482.1465560) gives me a way to decide whether to bother with a fixture before I rewrite it. Suppose the rollover test had the machine to itself for 13.88s and everything else took exactly as long as before. I'd get back `13.88s - 0.65s = 13.23s` out of 267.871s. That's just under 5%.
+
+<AmdahlCalculator figureLabel="Fig. 04 / Estimate" />
+
+Try putting 100 in the last box. I could have made the test infinitely fast by deleting it. Even then I'd have saved at most 5.18% of the suite. I was looking for 50%.
+
+With overlapping tests even that can be generous. In the [two-test example](#find-slow-packages-and-tests-with-go-test--json), none of A's wait is yours to save while B still takes a second.
+
+### Where did the other eleven seconds go?
+
+I went back to the JSON.
+
+Go ran the same 91 top-level tests in `internal/runs` in the same order on both revisions. Each finished before the next one started. Rollover was number 36.
+
+The times Go reported for the first 35 tests added up to 29.57s on the old code and 39.86s on the new. **By the time I got to the test I'd sped up, I was already 10.29s behind.**
+
+<GoTestCumulative />
+
+Rollover put me 2.94s ahead. The last 55 tests gave back exactly half of that. So I saved 13.23s on rollover and spent an extra 11.76s on the other 90 tests. That left me 1.47s ahead.
+
+The package finished 1.50s sooner. Its clock includes startup and exit, and Go rounded the individual times to hundredths of a second. The gap between the package time and the sum of the test times shrank from 1.476s to 1.446s. There's the other 0.03s.
+
+Rollover came first when I sorted the baseline by duration. Two of the three biggest increases in `internal/runs` were in tests that hadn't made the suite's top twenty at all.
+
+Take `TestNativeCommandOwnershipAndRecovery`. At 0.86s it was quite easy to overlook. At 3.50s it was still quicker than several other tests in the package. Sort by the difference and it comes first, 2.64s slower.
+
+Put the tests back in the order they ran and it comes 24th. The next three took longer too. Between them, tests 24 to 27 went from 9.55s to 17.64s. That's 8.09s in four consecutive tests.
+
+I'd look at those four again. Together they took longer in both candidate runs than in either warm baseline. I suspect the Mac was short of resources. I could have cooked an omelette on it. The JSON tells me which tests took longer. It doesn't tell me why.
+
+### How to compare two go test -json logs
+
+Keep [the first full run](#time-the-suite-with-and-without-the-tests) in `$log`. After your change, run the same command from the root of the module, adding `-race` again if you used it.
+
+```sh
+after=$(mktemp)
+time go test -count=1 -json ./... > "$after"
+printf 'Suite exit status: %s\n' "$?"
+```
+
+If both full runs passed, <a href={`${process.env.BASE_PATH || ''}/static/compare-go-tests.py`} download>download the Python script</a>. In the same terminal, switch to the directory where you saved it.
+
+```sh
+python3 compare-go-tests.py "$log" "$after" > changes.csv
+head changes.csv
+python3 compare-go-tests.py --order "$log" "$after" \
+  > order.csv
+```
+
+The script matches top-level tests by package path and name. It subtracts the first `Elapsed` from the second using decimal arithmetic. In `changes.csv` the biggest increases come first. An added or missing test has a blank on one side. A skipped test says `skip`.
+
+In `order.csv`, pick a package and compare the two columns of test numbers. You get a running total only if the same tests ran in the same order without skips, pauses or overlap. Even then you're adding up reported durations. The shell still has the last word on how long you waited.
+
+The script rejects failures, cached results and unfinished packages. Check the exit statuses anyway. A log cut short between packages can look perfectly respectable.
+
+You can also <a href={`${process.env.BASE_PATH || ''}/static/internal-runs-timings.csv`} download>download the 91 timings</a> and plot `cumulative_s` against `ordinal`.
+
+### The cost of the Git fixtures
+
+For the pull request I used `-p 1` to run one package at a time. That made one sum quite useful. In the final run `cmd/koryphos` and `internal/runs` took `134.061s + 76.126s = 210.187s`, or 89.5% of the time I spent waiting.
+
+There was quite a bit of Git in those tests. In `cli_test.go` I used `sync.Once` to prepare a repository, kept a copy of `.git` in `fstest.MapFS` and used `os.CopyFS` to give each test its own copy. In the shell wrapper in `reconcile_lock_test.go`, `: >` followed by the filename let the shell create a file without starting `touch`. The test for reconciling 36 worktrees, `TestResumeLockTime36Worktrees`, went from 10.04s to 6.39s.
+
+The [trace of five tests](https://github.com/curedbylethe/koryphos/pull/47) compared the baseline with the _first_ candidate. It counted 927 direct `Wait4` calls before and 885 after. The difference was 42 waits for Git in the fixtures. There were **635 waits for Git in the production code** in each trace. Those are counts. A slow checkout and a quick check on a branch each get one vote.
+
+I wanted the program to do its own checks on real checkouts, worktrees and branch switches. Copying `.git` faster didn't save a single one of those calls.
+
+I couldn't just add `t.Parallel()` either. The shared CLI fixture calls `t.Setenv`. The [testing package](https://pkg.go.dev/testing#T.Setenv) rules that out in a parallel test or one with a parallel ancestor. Restoring an environment variable when a test finishes is a little late for another test that read it in the meantime.
+
+### How much of the difference was my doing?
+
+The two warm baselines took 267.871s and 288.020s. The first candidate run took 313.343s. That's a spread of 45.472s across runs of different revisions under different loads. The difference in the final pair was 32.897s. Two packages I hadn't touched, `profile` and `transport`, both got slower in that pair.
+
+I wouldn't use the spread as an error bar either. I'd warm both builds, keep the flags and other work on the machine as steady as possible and alternate the revisions, reversing the order in successive pairs. Keep the individual runs. I'd look at the median of the paired differences and how often the change helped in each order. If the second checkout always wins, it's worth letting the old code go second.
+
+I don't have those repeated pairs for the full suite. The 12.3% describes one comparison.
+
+## What the faster test stopped checking
+
+All 923 previously passing test and subtest names still turned up in the results. `TestGitFixtureIsolation` added two more passing outcomes. You could read all the names and never find out that I'd stopped writing the log to disk hundreds of times.
+
+Suppose there's a bug that only shows up after repeatedly saving a log that's still below capacity. The old rollover test had a chance of catching it on its way to the interesting part. The new one skips most of that work. Likewise, every copy of the Git fixture starts from a successful `git init`. I get considerably less exercise of `git init` itself.
+
+Even matching code coverage wouldn't settle this. In 2014 Laura Inozemtseva and Reid Holmes [used mutation testing on five large open-source Java projects](https://doi.org/10.1145/2568225.2568271). They deliberately changed code and checked whether the tests caught it. Once they controlled for suite size, the correlation between coverage and detecting those changes was low to moderate. That's a study of Java programs. The question I'd borrow for my Go test is which change I could now get away with.
+
+### Waiting for a subprocess to start
+
+[Issue #46](https://github.com/curedbylethe/koryphos/issues/46) also covered an intermittent failure. I needed a deadline to expire while a command was waiting on a subprocess. If the child hadn't started yet, a timeout was a fairly poor way of establishing that I'd managed to cancel it.
+
+In `TestRunWaitDeadlineWithContextTransport` the fake `cmux` process now writes a marker file. The test waits for the file before expiring the deadline. There's another timeout involved, `runProbeTimeout`, which gives a probe 2s in production. It could expire on its own while the test was still trying to get the child started. The test now gives the probe 10s. Production still gives it 2s.
+
+The [delayed startup check](https://github.com/curedbylethe/koryphos/pull/47) held the child up for 2.35s. The first version of the fix failed and the final one passed. The deadline and cleanup tests passed 30 times apiece under `-race` with two processes keeping the CPUs busy. The deadline test also checks that the saved ledger is unchanged, byte for byte.
+
+The check I like best went the other way. With cancellation deliberately removed, the test failed. If I'd let either timeout satisfy the assertion, the probe could have done the cancelling for me.
+
+For [An Empirical Analysis of Flaky Tests](https://doi.org/10.1145/2635868.2635920), published in 2014, Luo and colleagues examined 201 commits likely to fix flaky tests across 51 open-source projects. Asynchronous waits, concurrency and dependence on test order were the leading causes. A busy laptop is quite good at finding places where you've allowed a subprocess what seemed like plenty of time to start.
+
+### Which tests to run while editing
+
+If I'm working on the deadline test, I can leave the rollover test alone altogether for a while.
+
+```sh
+go test -count=1 -run='^TestRunWaitDeadlineWithContextTransport$' ./cmd/koryphos
+```
+
+I can make that decision again after each edit. Changing the rollover fixture makes it for every future run, including the full one.
+
+## How -p, -parallel and GOMAXPROCS interact
+
+There's an easy way to get several copies of `go test -p 1` running in parallel. Open another terminal.
+
+<GoTestConcurrency />
+
+`-p` limits the programs one invocation of `go` can run in parallel, including builds and package test binaries. `-parallel` limits the tests that can run at once after calling `t.Parallel()` in one binary. Both default to `GOMAXPROCS`, which limits how many threads in one process can execute Go code simultaneously.
+
+The parallel tests share a Go runtime. The two terminals don't. And a `git` process a test starts doesn't need a free slot in the Go scheduler to run.
+
+Since Go 1.25 the [default for GOMAXPROCS](https://go.dev/blog/container-aware-gomaxprocs) can take a Linux container's CPU quota into account and adjust as it changes. On this Mac it defaults to the eight logical CPUs, four performance cores and four efficiency cores. Every copy can make that same perfectly reasonable decision about all eight.
+
+To see what package concurrency is buying you, keep the other settings fixed and try the same warm run with fewer packages in flight.
+
+```sh
+time env GOMAXPROCS=2 go test -p 2 -parallel 2 -count=1 ./...
+time env GOMAXPROCS=2 go test -p 1 -parallel 2 -count=1 ./...
+```
+
+Keep `-race` on if that's the run you're investigating. If you vary `GOMAXPROCS` next, keep `-p` and `-parallel` explicit or you'll be varying their defaults too.
+
+### High CPU and memory use during go test
+
+If the CPUs are busy, I'd first find out who's using them. On macOS, sort by % CPU in Activity Monitor. On Linux, try `top`. There's a fairly important difference between finding a compiler at the top of the list and finding four copies of the package you're profiling.
+
+On my Mac all those processes share 8 GB of unified memory. If the system starts moving pages back and forth to disk, the temporary repositories and swap can compete for the same SSD. I'd want to see what happened _during_ the slow run before blaming either of them.
+
+**On macOS**, watch [Memory Pressure](https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac) and compare `vm_stat` before and during the run. Look for changes in swap-ins, swap-outs and compression. A large number under Swap Used tells you very little about what happened in the last minute.
+
+```sh
+/usr/bin/time -l go test -count=1 .
+```
+
+Look at `peak memory footprint` alongside `maximum resident set size`. Adding up resident sizes can count shared pages several times and miss compressed memory. Neither the figure for `go` nor the largest child's peak tells you how much memory all the processes needed at the same instant.
+
+**On Linux**, if the kernel exposes [pressure stall information](https://www.kernel.org/doc/html/latest/accounting/psi.html), compare the readings when the machine is quiet and when the suite slows down.
+
+```sh
+cat /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io
+```
+
+On each `some` line, `avg10` is a ten-second moving average of the percentage of time at least one task was stalled on that resource. For a short run, take the difference between the two `total` readings. That's the number of microseconds in which at least one task was stalled. Ten tasks stalled together for a second still count as one second.
+
+Back on the Mac, my notes for the ordinary run that took 845.826s say 2.36 million swap-in pages across the host. The retry passed. I'd want the counter readings at both ends of the run before quoting a rate. Even that wouldn't tell me which process put those pages there.
+
+If reducing `-p` repeatedly brings the time down as the stalls subside, I'd keep the lower setting for that workload. If the pressure readings stay quiet and one package still takes most of the time, I'd go back to that package's trace.
+
+On 31 December I tried to measure what happened with one, two and four concurrent `-race` runs. The Mac already had about 9.7 GB of swap in use by the time I tried the cold builds and repeated tests. It became unresponsive during the first test loop and I stopped. I don't have a cold rebuild comparison or a throughput curve for this machine.
+
+### Coding agents in separate Git worktrees
+
+I've had [four coding agents on this Mac](/blog/reviving-my-macbook-air/#four-coding-agents-on-8-gb). Separate Git worktrees keep their edits out of one another's way. A shared `GOCACHE` can save a second build some work once the first has done it. It doesn't make a second `go test -race -count=1` wait its turn.
+
+Suppose one agent changes the format of the log and another writes a new reader for it. Each can pass every test in its own worktree without the new reader ever opening the new log.
+
+I'd let each session run the tests it needs while editing, limit how many full suites run locally at once and run the checks on the combined tree. I'd [keep the command and the exact tree hash with the result](/blog/coding-agent-handoffs/#what-a-resumable-task-needs). A rebase or a further edit can leave you with a perfectly accurate record of tests passing on code you no longer have.
+
+Whether the agents would finish sooner coordinating their checks or running them independently is a question for another experiment. I do know I'd like the new reader to try opening the new log.
+
+## How I'd investigate a slow Go test suite
+
+1. **Time the whole command.** Keep `-json` output and find the long package runs. Check which of them overlapped before adding anything up.
+2. **Run it with `-count=1 -run='^$'`.** Repeat with a warm build. If it's still slow, look at linking, initialization, `TestMain` and exit.
+3. **Check what actually ran.** Look for `(cached)` without `-count=1`. Under `-race`, count instrumented children and check the exit sleep on an empty run.
+4. **[Compare two runs](#how-to-compare-two-go-test--json-logs).** Sort by the change in duration, then put the tests back in order. Did several in a row get slower?
+5. **Account for the waits.** If the CPU profile explains little of the elapsed time, take a trace and time the child commands at their callers.
+6. **Run fewer things at once.** Vary `-p` and `GOMAXPROCS` separately, watch the host and check for process-wide state before adding `t.Parallel()`.
+7. **Put the bug back.** Ask what the faster fixture stopped exercising. If the test is meant to catch a command that fails to cancel its child, take out the cancellation. Check that the faster test fails, and that it fails for that reason.
